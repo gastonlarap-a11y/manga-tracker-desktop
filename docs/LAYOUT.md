@@ -48,8 +48,11 @@ rules that must always hold stay in AGENTS.md and `.claude/rules/`).
 - `internal/updates/` — whether a newer release is published: one question to GitHub's
   releases API (`/releases/latest`), the tag compared as numbers with `payload.Version()`.
   `current`, `available`, `unknown` and `development` (a build with no release tag, which asks
-  nothing). The window's notice and the settings section are `frontend/src/Updates.tsx`, their
-  wording `frontend/src/updateStatus.ts`
+  nothing). And installing it: `download.go` (the installer, checked against the release's
+  `SHA256SUMS.txt`), `install_darwin.go` (the bundle swapped in place, the relaunch),
+  `install_windows.go` (the NSIS installer run with `/S` once the app quits). The window's
+  notice and the settings section are `frontend/src/Updates.tsx`, the download's state shared
+  between them `frontend/src/selfUpdate.ts`, their wording `frontend/src/updateStatus.ts`
 - `internal/export/` — saves the backend's `GET /api/library/export?format=json|csv` into
   the file the save dialog answered: written beside it and renamed over it only once whole,
   so a transfer that stops halfway leaves the previous file alone. Its own HTTP client — the

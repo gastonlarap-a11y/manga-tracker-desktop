@@ -229,6 +229,8 @@ export namespace main {
 	    latest: string;
 	    dismissed: string;
 	    problem: string;
+	    selfUpdate: boolean;
+	    ready: boolean;
 
 	    static createFrom(source: any = {}) {
 	        return new UpdateStatus(source);
@@ -241,6 +243,8 @@ export namespace main {
 	        this.latest = source["latest"];
 	        this.dismissed = source["dismissed"];
 	        this.problem = source["problem"];
+	        this.selfUpdate = source["selfUpdate"];
+	        this.ready = source["ready"];
 	    }
 	}
 

@@ -6,6 +6,7 @@ describe("hello", () => {
     expect(hello(true)).toEqual({
       type: "manga-tracker:embed-hello",
       translucent: true,
+      features: ["settings"],
     });
   });
 });

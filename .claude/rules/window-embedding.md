@@ -37,7 +37,10 @@ paths:
   is the dashboard's to have, so this window waits for it to say so — `embed-ready` with
   `settings` — and when that answer does not come within 3 s (a dashboard older than it, a
   backend run from a checkout) shows a floating gear itself. The settings must be reachable
-  whatever is in the frame. Closing them re-checks without unmounting the frame: it used to
+  whatever is in the frame. **And the greeting says this window opens them**
+  (`hello` sends `features: ["settings"]`, since 0.1.27): a dashboard shows its gear only
+  then. Before, it showed one on any greeting, so a window that could not open them — a
+  build older than the bridge, still in use — showed its own gear beside a dead one. Closing them re-checks without unmounting the frame: it used to
   pass through "Buscando…", which reloaded the whole dashboard to land on the same page.
 - **Vibrancy on macOS only.** `mac.Options{WindowIsTranslucent, WebviewIsTransparent}` and a
   transparent `BackgroundColour` (`windowBackground` in `main.go`) put the system's material
@@ -52,8 +55,18 @@ paths:
   preferences cannot be read, since then whether it is allowed is not known either. Its
   answer is a state like every other: `unknown` (no network, rate limited, an answer that is
   not a release) never reads as "estás al día". The page it opens is built from the tag
-  (`updates.ReleasePage`), never taken from the answer. It announces; updating stays a
-  person's act, because the installer already moves the backend when the new app first runs.
+  (`updates.ReleasePage`), never taken from the answer.
+- **Installing a release is one click, as in code-flow-go (since 0.1.27; harness decision
+  0006).** "Actualizar" downloads this system's installer into `<dataDir>/updates/`, after
+  reading its digest from the release's `SHA256SUMS.txt` — no checksum, or a URL outside this
+  repository's release downloads, and nothing is fetched; a mismatch deletes the file. On
+  macOS the new app is swapped into the running bundle by rename (`hdiutil -nobrowse`,
+  `ditto`); on Windows nothing happens until "Reiniciar e instalar", when a detached
+  PowerShell waits for the app to exit, runs the NSIS installer with `/S` and opens the app
+  again (the release workflow installs it silently on a real Windows runner to prove it).
+  Nothing is downloaded without the click, nor while the checks are off. The backend still
+  moves on the new app's first launch (`installer.Prepare`). A build not in a bundle (`wails
+  dev`) has `selfUpdate: false` and keeps the page link.
 - **User-facing reasons cross the Go boundary as codes, never as sentences.** Every word
   someone reads is written in `frontend/src`, in one language. A Go error string that reaches
   the screen is technical detail under a sentence the window wrote, not the message itself.

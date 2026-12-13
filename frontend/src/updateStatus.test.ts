@@ -1,6 +1,12 @@
 import { describe, expect, it } from "bun:test";
 import type { main } from "../wailsjs/go/models";
-import { canCheckAgain, noticeFor, updateLine } from "./updateStatus";
+import {
+  canCheckAgain,
+  noticeFor,
+  percentOf,
+  updateLine,
+  updateProblem,
+} from "./updateStatus";
 
 function status(overrides: Partial<main.UpdateStatus>): main.UpdateStatus {
   return {
@@ -9,6 +15,8 @@ function status(overrides: Partial<main.UpdateStatus>): main.UpdateStatus {
     latest: "v0.1.20",
     dismissed: "",
     problem: "",
+    selfUpdate: false,
+    ready: false,
     ...overrides,
   };
 }
@@ -66,5 +74,30 @@ describe("canCheckAgain", () => {
     expect(canCheckAgain(status({ state: "current" }))).toBe(true);
     expect(canCheckAgain(status({ state: "off" }))).toBe(false);
     expect(canCheckAgain(status({ state: "development" }))).toBe(false);
+  });
+});
+
+describe("percentOf", () => {
+  it("counts whole percents, and says nothing while the size is unknown", () => {
+    expect(percentOf({ downloaded: 512, total: 1024, done: false })).toBe(50);
+    expect(percentOf({ downloaded: 1023, total: 1024, done: false })).toBe(99);
+    expect(percentOf({ downloaded: 10, total: 0, done: false })).toBeNull();
+  });
+});
+
+describe("updateProblem", () => {
+  it("writes the sentence from the code and keeps the detail apart", () => {
+    expect(
+      updateProblem("unverified: SHA256SUMS.txt records no digest for x"),
+    ).toEqual({
+      message:
+        "El instalador descargado no coincide con el que publicó la versión, así que se descartó.",
+      detail: "SHA256SUMS.txt records no digest for x",
+    });
+    expect(updateProblem("stale").detail).toBe("");
+  });
+
+  it("never shows a bare code it does not know", () => {
+    expect(updateProblem("something-new").message).toBe("No se pudo actualizar.");
   });
 });

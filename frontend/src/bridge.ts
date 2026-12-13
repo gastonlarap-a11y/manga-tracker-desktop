@@ -16,13 +16,17 @@ const OPEN_SETTINGS = "manga-tracker:open-settings";
 /**
  * The greeting that turns the dashboard's side on. `translucent` tells it the
  * window behind it is the system's material (macOS vibrancy), so it can stop
- * painting a background of its own.
+ * painting a background of its own. `features` says what this window does when
+ * asked: "settings", it opens them on `open-settings`. A dashboard shows its
+ * gear only for a window that lists it, so a window that cannot open them never
+ * gets a gear that does nothing next to its own.
  */
 export function hello(translucent: boolean): {
   type: string;
   translucent: boolean;
+  features: string[];
 } {
-  return { type: EMBED_HELLO, translucent };
+  return { type: EMBED_HELLO, translucent, features: ["settings"] };
 }
 
 export type FrameMessage =

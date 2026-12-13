@@ -6,9 +6,13 @@
 // request the app makes on its own to a service nobody here runs, and GitHub
 // sees this machine's address when it is made. Nothing else is sent.
 //
-// Updating itself stays a person's act: the window says a version exists and
-// opens its page. The installer already moves an installed backend to the new
-// payload when the new app is run (see installer.Prepare).
+// Installing it is one click since 0.1.27, as in code-flow-go: the person
+// presses "Actualizar", the installer for this system is downloaded and
+// checked against the SHA256SUMS.txt the same release publishes (download.go),
+// put in place (install_darwin.go) or run (relaunch_windows.go), and the app
+// restarts into the new version. Nothing is downloaded without that click.
+// The installer already moves an installed backend to the new payload when
+// the new app is run (see installer.Prepare).
 package updates
 
 import (
@@ -137,38 +141,60 @@ const maxAnswer = 1 << 20
 var errNotRelease = errors.New("the answer is not a published release")
 
 func latestTag(ctx context.Context, client *http.Client, endpoint string) (string, error) {
+	release, err := fetchRelease(ctx, client, endpoint)
+	if err != nil {
+		return "", err
+	}
+	return release.TagName, nil
+}
+
+// Release is the part of GitHub's `releases/latest` answer this package reads.
+type Release struct {
+	TagName    string  `json:"tag_name"`
+	Draft      bool    `json:"draft"`
+	Prerelease bool    `json:"prerelease"`
+	Assets     []Asset `json:"assets"`
+}
+
+// Asset is one file published on a release.
+type Asset struct {
+	Name string `json:"name"`
+	URL  string `json:"browser_download_url"`
+	Size int64  `json:"size"`
+}
+
+func fetchRelease(ctx context.Context, client *http.Client, endpoint string) (Release, error) {
 	request, err := http.NewRequestWithContext(ctx, http.MethodGet, endpoint, nil)
 	if err != nil {
-		return "", fmt.Errorf("building the release request: %w", err)
+		return Release{}, fmt.Errorf("building the release request: %w", err)
 	}
 	// GitHub refuses requests without a User-Agent, and pins the format with
 	// the version header.
 	request.Header.Set("Accept", "application/vnd.github+json")
 	request.Header.Set("X-GitHub-Api-Version", "2022-11-28")
-	request.Header.Set("User-Agent", "Manga-Tracker-Desktop")
+	request.Header.Set("User-Agent", userAgent)
 
 	response, err := client.Do(request)
 	if err != nil {
-		return "", fmt.Errorf("asking GitHub for the newest release: %w", err)
+		return Release{}, fmt.Errorf("asking GitHub for the newest release: %w", err)
 	}
 	defer response.Body.Close()
 	if response.StatusCode != http.StatusOK {
 		// 403/429 is the anonymous rate limit (60 an hour per address), 404 a
 		// repository with no published release yet.
-		return "", fmt.Errorf("GitHub answered %s", response.Status)
+		return Release{}, fmt.Errorf("GitHub answered %s", response.Status)
 	}
 
-	var release struct {
-		TagName    string `json:"tag_name"`
-		Draft      bool   `json:"draft"`
-		Prerelease bool   `json:"prerelease"`
-	}
+	var release Release
 	if err := json.NewDecoder(io.LimitReader(response.Body, maxAnswer)).Decode(&release); err != nil {
-		return "", fmt.Errorf("%w: %v", errNotRelease, err)
+		return Release{}, fmt.Errorf("%w: %v", errNotRelease, err)
 	}
 	// The endpoint already leaves both out; this keeps it so if it ever does not.
 	if release.TagName == "" || release.Draft || release.Prerelease {
-		return "", errNotRelease
+		return Release{}, errNotRelease
 	}
-	return release.TagName, nil
+	return release, nil
 }
+
+// userAgent names this app to GitHub, which refuses a request without one.
+const userAgent = "Manga-Tracker-Desktop"

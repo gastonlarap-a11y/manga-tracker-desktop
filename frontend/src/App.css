@@ -267,3 +267,8 @@
     animation: none;
   }
 }
+
+/* The technical reason under a failed update, quieter than the sentence. */
+.update-detail {
+  opacity: 0.75;
+}
