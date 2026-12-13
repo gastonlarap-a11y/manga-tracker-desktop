@@ -11,6 +11,8 @@ export function DiagnoseSync():Promise<main.Diagnosis>;
 
 export function DismissUpdate(arg1:string):Promise<void>;
 
+export function DownloadUpdate():Promise<void>;
+
 export function ExportLibrary(arg1:string,arg2:main.ExportLabels):Promise<main.ExportOutcome>;
 
 export function Install():Promise<main.InstallOutcome>;
@@ -24,6 +26,8 @@ export function OpenInBrowser(arg1:string):Promise<void>;
 export function OpenUpdatePage():Promise<void>;
 
 export function PublicAddress():Promise<string>;
+
+export function RestartToUpdate():Promise<void>;
 
 export function RetrySync():Promise<main.SyncOutcome>;
 

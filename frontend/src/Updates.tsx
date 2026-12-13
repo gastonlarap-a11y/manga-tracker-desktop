@@ -1,5 +1,5 @@
-import { Download, RefreshCw, X } from "lucide-react";
-import { useEffect, useState } from "react";
+import { Download, RefreshCw, RotateCw, X } from "lucide-react";
+import { useEffect, useState, useSyncExternalStore } from "react";
 import {
   CheckForUpdate,
   DismissUpdate,
@@ -7,6 +7,12 @@ import {
   SetUpdateChecks,
 } from "../wailsjs/go/main/App";
 import type { main } from "../wailsjs/go/models";
+import {
+  installStore,
+  restartToUpdate,
+  shownState,
+  startUpdate,
+} from "./selfUpdate";
 import { canCheckAgain, noticeFor, updateLine } from "./updateStatus";
 
 /** What a failed action says; the Go side returns codes, never sentences. */
@@ -21,10 +27,101 @@ function problemOf(reason: unknown): string {
 }
 
 /**
- * The corner notice: a newer release, the way to its page, and a way to close
- * it for that release. Over the dashboard, bottom left — clear of the floating
- * gear and of anything the dashboard puts at the top — and only when there is
- * something to say.
+ * The button that installs the newer release from here: "Actualizar", the
+ * download's progress, then "Reiniciar e instalar". A build that cannot
+ * replace itself (`selfUpdate` false) opens the release's page instead, as
+ * every release before 0.1.27 did.
+ */
+function InstallAction({
+  status,
+  onProblem,
+}: {
+  status: main.UpdateStatus;
+  onProblem: (problem: string) => void;
+}) {
+  const stored = useSyncExternalStore(
+    installStore.subscribe,
+    installStore.getSnapshot,
+  );
+  if (!status.selfUpdate) {
+    return (
+      <button
+        type="button"
+        className="action primary"
+        onClick={() => {
+          OpenUpdatePage().catch((reason: unknown) =>
+            onProblem(problemOf(reason)),
+          );
+        }}
+      >
+        <Download aria-hidden="true" />
+        Descargar {status.latest}
+      </button>
+    );
+  }
+  const install = shownState(stored, status.ready);
+  switch (install.kind) {
+    case "downloading":
+      return (
+        <button type="button" className="action primary" disabled>
+          Descargando…{install.percent === null ? "" : ` ${install.percent} %`}
+        </button>
+      );
+    case "ready":
+      return (
+        <button
+          type="button"
+          className="action primary"
+          onClick={() => void restartToUpdate()}
+        >
+          <RotateCw aria-hidden="true" />
+          Reiniciar e instalar
+        </button>
+      );
+    case "restarting":
+      return (
+        <button type="button" className="action primary" disabled>
+          Reiniciando…
+        </button>
+      );
+    default:
+      return (
+        <button
+          type="button"
+          className="action primary"
+          onClick={() => void startUpdate()}
+        >
+          <Download aria-hidden="true" />
+          {install.kind === "failed" ? "Reintentar" : "Actualizar"}
+        </button>
+      );
+  }
+}
+
+/** Why the last attempt failed, under the button that can retry it. */
+function InstallProblem({ className }: { className: string }) {
+  const stored = useSyncExternalStore(
+    installStore.subscribe,
+    installStore.getSnapshot,
+  );
+  if (stored.kind !== "failed") {
+    return null;
+  }
+  return (
+    <p className={className} role="alert">
+      {stored.message}
+      {stored.detail !== "" && (
+        <span className="update-detail"> {stored.detail}</span>
+      )}
+    </p>
+  );
+}
+
+/**
+ * The corner notice: a newer release, the button that installs it, and a way
+ * to close it for that release. Over the dashboard, bottom left — clear of the
+ * floating gear and of anything the dashboard puts at the top — and only when
+ * there is something to say.
  */
 export function UpdateNotice({
   status,
@@ -35,7 +132,7 @@ export function UpdateNotice({
 }) {
   const [problem, setProblem] = useState("");
   const version = noticeFor(status);
-  if (version === null) {
+  if (status === null || version === null) {
     return null;
   }
 
@@ -45,17 +142,7 @@ export function UpdateNotice({
       <span className="update-text">
         Hay una versión nueva: <strong>{version}</strong>
       </span>
-      <button
-        type="button"
-        className="action primary"
-        onClick={() => {
-          OpenUpdatePage().catch((reason: unknown) =>
-            setProblem(problemOf(reason)),
-          );
-        }}
-      >
-        Descargar
-      </button>
+      <InstallAction status={status} onProblem={setProblem} />
       <button
         type="button"
         className="icon-button"
@@ -70,6 +157,7 @@ export function UpdateNotice({
         <X aria-hidden="true" />
       </button>
       {problem !== "" && <p className="update-problem">{problem}</p>}
+      <InstallProblem className="update-problem" />
     </aside>
   );
 }
@@ -142,18 +230,7 @@ export function UpdatesSection() {
           )}
           <div className="row">
             {status.state === "available" && (
-              <button
-                type="button"
-                className="action primary"
-                onClick={() => {
-                  OpenUpdatePage().catch((reason: unknown) =>
-                    setProblem(problemOf(reason)),
-                  );
-                }}
-              >
-                <Download aria-hidden="true" />
-                Descargar {status.latest}
-              </button>
+              <InstallAction status={status} onProblem={setProblem} />
             )}
             {canCheckAgain(status) && (
               <button
@@ -179,11 +256,13 @@ export function UpdatesSection() {
           <p className="detail update-privacy">
             Para saberlo, la app le pregunta a GitHub una vez por apertura. No
             se envía nada tuyo; GitHub solo ve la dirección desde la que llega
-            la pregunta.
+            la pregunta. "Actualizar" descarga el instalador, lo compara con la
+            suma que publicó la versión y, al reiniciar, queda instalada.
           </p>
         </>
       )}
       {problem !== "" && <p className="detail bad">{problem}</p>}
+      <InstallProblem className="detail bad" />
     </section>
   );
 }

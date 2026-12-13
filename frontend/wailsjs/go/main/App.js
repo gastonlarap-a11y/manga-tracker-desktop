@@ -18,6 +18,10 @@ export function DismissUpdate(arg1) {
   return window['go']['main']['App']['DismissUpdate'](arg1);
 }
 
+export function DownloadUpdate() {
+  return window['go']['main']['App']['DownloadUpdate']();
+}
+
 export function ExportLibrary(arg1, arg2) {
   return window['go']['main']['App']['ExportLibrary'](arg1, arg2);
 }
@@ -44,6 +48,10 @@ export function OpenUpdatePage() {
 
 export function PublicAddress() {
   return window['go']['main']['App']['PublicAddress']();
+}
+
+export function RestartToUpdate() {
+  return window['go']['main']['App']['RestartToUpdate']();
 }
 
 export function RetrySync() {

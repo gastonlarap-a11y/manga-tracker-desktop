@@ -6,7 +6,8 @@ someone who does not program. One download, and the browser extension is one cli
 **Current state.** Released and in use: the installer (first install, and updating the backend
 in place when a newer app is installed over an older one), the window, and the settings
 screen (sync with a diagnosis of why it is down, the extension, which browser opens a
-chapter, exporting the library as a JSON backup or a CSV). macOS Apple Silicon and Windows
+chapter, exporting the library as a JSON backup or a CSV), and updating itself — download,
+checksum, "Reiniciar e instalar" (`internal/updates`). macOS Apple Silicon and Windows
 x64, from GitHub Releases.
 
 Sibling repos, consumed but never merged into this one:

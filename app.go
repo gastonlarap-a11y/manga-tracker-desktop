@@ -7,6 +7,8 @@ import (
 	"net"
 	"net/http"
 	"net/url"
+	"path/filepath"
+	goruntime "runtime"
 	"strings"
 	"sync"
 	"time"
@@ -81,6 +83,21 @@ type App struct {
 	updateEndpoint string
 	buildVersion   func() string
 
+	// The installer this launch downloaded and verified, ready for "Reiniciar
+	// e instalar"; installMu guards it and `downloading`, which keeps a second
+	// click from starting a second download.
+	installMu        sync.Mutex
+	pendingInstaller string
+	downloading      bool
+	// The self-update's dependencies, as fields so a test can run it without
+	// a window, a bundle or GitHub. Nil and empty mean the real ones.
+	downloadOrigin string
+	emitEvent      func(name string, data any)
+	canInstall     func() bool
+	installUpdate  func(ctx context.Context, path string) error
+	relaunch       func(ctx context.Context, path string) error
+	quit           func()
+
 	// The export's save dialog, as a field because the real one needs a
 	// running window. Nil means runtime.SaveFileDialog.
 	saveDialog func(ctx context.Context, options runtime.SaveDialogOptions) (string, error)
@@ -116,6 +133,16 @@ func (a *App) startup(ctx context.Context) {
 	// The error is not dropped: prepare keeps it, and the window's first Look
 	// reports it.
 	_ = a.prepare()
+	// An update that already ran leaves its installer behind (and, on macOS,
+	// a copy beside the bundle if a swap was interrupted). This launch is the
+	// new version, or the old one again; either way they are done with.
+	updates.CleanDownloads(a.updatesDir())
+	updates.CleanBundleLeftovers()
+}
+
+// updatesDir is where a downloaded installer waits for the restart.
+func (a *App) updatesDir() string {
+	return filepath.Join(a.deps.DataDir, "updates")
 }
 
 func (a *App) markStarted() {
@@ -712,6 +739,12 @@ type UpdateStatus struct {
 	Dismissed string `json:"dismissed"`
 	// Problem is technical detail behind "unknown", shown under a sentence.
 	Problem string `json:"problem"`
+	// SelfUpdate says this build can install a newer release itself; without
+	// it (`wails dev`, a system with no installer) the window opens the page.
+	SelfUpdate bool `json:"selfUpdate"`
+	// Ready says this launch already downloaded and put the newer release in
+	// place: what is left is "Reiniciar e instalar".
+	Ready bool `json:"ready"`
 }
 
 // CheckForUpdate says whether a newer release is published.
@@ -743,7 +776,130 @@ func (a *App) CheckForUpdate(again bool) UpdateStatus {
 	status.State = string(result.State)
 	status.Latest = result.Latest
 	status.Problem = result.Problem
+	status.SelfUpdate = a.selfUpdates()
+	a.installMu.Lock()
+	status.Ready = a.pendingInstaller != ""
+	a.installMu.Unlock()
 	return status
+}
+
+func (a *App) selfUpdates() bool {
+	if a.canInstall != nil {
+		return a.canInstall()
+	}
+	return updates.CanInstall()
+}
+
+// DownloadUpdate downloads the installer of the release the check found,
+// verifies it against the release's SHA256SUMS.txt and, on macOS, puts the new
+// app in place of this one. What is left is RestartToUpdate. Progress arrives
+// as `update:progress` events.
+//
+// Refused with a code the window turns into a sentence — "off", "no-update",
+// "cannot-install", "busy", "stale", "no-installer", "unverified",
+// "download-failed", "install-failed" — the last ones followed by ": " and the
+// technical detail.
+func (a *App) DownloadUpdate() error {
+	if err := a.begin(); err != nil {
+		return err
+	}
+	stored, err := prefs.Load(a.deps.DataDir)
+	if err != nil || stored.SkipUpdateCheck {
+		// Off is off: nothing is downloaded either.
+		return errors.New("off")
+	}
+	a.updateMu.Lock()
+	found := a.update
+	a.updateMu.Unlock()
+	if found == nil || found.State != updates.Available {
+		return errors.New("no-update")
+	}
+	if !a.selfUpdates() {
+		return errors.New("cannot-install")
+	}
+
+	a.installMu.Lock()
+	if a.downloading {
+		a.installMu.Unlock()
+		return errors.New("busy")
+	}
+	a.downloading = true
+	a.installMu.Unlock()
+	defer func() {
+		a.installMu.Lock()
+		a.downloading = false
+		a.installMu.Unlock()
+	}()
+
+	endpoint := a.updateEndpoint
+	if endpoint == "" {
+		endpoint = updates.Endpoint
+	}
+	downloader := updates.Downloader{
+		Client:   updates.DownloadClient(),
+		Endpoint: endpoint,
+		GOOS:     goruntime.GOOS,
+		Dir:      a.updatesDir(),
+		Progress: func(progress updates.Progress) { a.emit("update:progress", progress) },
+		Origin:   a.downloadOrigin,
+	}
+	path, err := downloader.Download(a.ctx, found.Latest)
+	switch {
+	case errors.Is(err, updates.ErrStale):
+		return errors.New("stale")
+	case errors.Is(err, updates.ErrNoInstaller):
+		return errors.New("no-installer")
+	case errors.Is(err, updates.ErrUnverified):
+		return fmt.Errorf("unverified: %v", err)
+	case err != nil:
+		return fmt.Errorf("download-failed: %v", err)
+	}
+
+	install := a.installUpdate
+	if install == nil {
+		install = updates.Install
+	}
+	if err := install(a.ctx, path); err != nil {
+		return fmt.Errorf("install-failed: %v", err)
+	}
+	a.installMu.Lock()
+	a.pendingInstaller = path
+	a.installMu.Unlock()
+	return nil
+}
+
+// RestartToUpdate quits into the new version: on macOS it is already in
+// place and the app opens again; on Windows the installer runs silently first.
+// Refused ("no-update", "restart-failed: …") when there is nothing to restart
+// into, and then the app stays open.
+func (a *App) RestartToUpdate() error {
+	a.installMu.Lock()
+	path := a.pendingInstaller
+	a.installMu.Unlock()
+	if path == "" {
+		return errors.New("no-update")
+	}
+	relaunch := a.relaunch
+	if relaunch == nil {
+		relaunch = updates.Relaunch
+	}
+	if err := relaunch(a.ctx, path); err != nil {
+		return fmt.Errorf("restart-failed: %v", err)
+	}
+	if a.quit != nil {
+		a.quit()
+	} else {
+		runtime.Quit(a.ctx)
+	}
+	return nil
+}
+
+func (a *App) emit(name string, data any) {
+	if a.emitEvent != nil {
+		a.emitEvent(name, data)
+		return
+	}
+	runtime.EventsEmit(a.ctx, name, data)
 }
 
 func (a *App) releaseCheck(again bool) updates.Result {
