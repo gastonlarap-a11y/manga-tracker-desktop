@@ -131,7 +131,13 @@ jobs:
             windows-latest) target="bun-windows-x64"    ; binary="bun.exe" ;;
           esac
           curl -fsSL -o bun.zip "https://github.com/oven-sh/bun/releases/download/bun-v${version}/${target}.zip"
-          unzip -q bun.zip
+          # Windows' own tar (bsdtar, in every Windows since 10 1803) reads a
+          # zip; Git Bash's tar is GNU tar, which does not, and the runner image
+          # stopped shipping unzip in December 2026.
+          case "${{ matrix.os }}" in
+            windows-latest) /c/Windows/System32/tar.exe -xf bun.zip ;;
+            *)              unzip -q bun.zip ;;
+          esac
           mv "${target}/${binary}" "internal/payload/dist/app/${binary}"
           chmod +x "internal/payload/dist/app/${binary}" || true
           "internal/payload/dist/app/${binary}" --version
