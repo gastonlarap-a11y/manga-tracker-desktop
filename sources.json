@@ -6,7 +6,7 @@
   },
   "dashboard": {
     "repository": "gastonlarap-a11y/manga-tracker-dashboard",
-    "commit": "c778312dbf3aff876d4b8c718ec99550a16ea731"
+    "commit": "f15bcfe5ef93ad0ca6f6210ed15faa1c091dc68a"
   },
   "extension": {
     "repository": "gastonlarap-a11y/manga-tracker-extension",
