@@ -294,8 +294,10 @@ jobs:
       # once it has quit (internal/updates/install_windows.go). Nobody
       # involved owns a Windows machine, so the silent install is proven
       # here, on a real one, before the installer reaches anyone: it must
-      # finish without a prompt and leave the app where the update relaunches
-      # it from.
+      # finish without a prompt and leave the app in its per-user folder. The
+      # executable's name comes from Wails' NSIS template (wails.json "name"),
+      # not from outputfilename, so the check takes whatever app it finds
+      # there — the relaunch uses the running executable's own path anyway.
       - name: Install silently, as the self-update does (Windows)
         if: matrix.os == 'windows-latest'
         shell: pwsh
@@ -303,9 +305,12 @@ jobs:
           $setup = Resolve-Path "${{ matrix.artifact }}"
           $run = Start-Process -FilePath $setup -ArgumentList '/S' -Wait -PassThru
           if ($run.ExitCode -ne 0) { throw "the installer exited $($run.ExitCode)" }
-          $app = Join-Path $env:LOCALAPPDATA 'Programs\Manga Tracker\Manga Tracker.exe'
-          if (-not (Test-Path $app)) { throw "the silent install left no $app" }
-          Get-Item $app | Format-List FullName, Length, LastWriteTime
+          $dir = Join-Path $env:LOCALAPPDATA 'Programs\Manga Tracker'
+          if (-not (Test-Path $dir)) { throw "the silent install left no $dir" }
+          Get-ChildItem $dir | Format-Table Name, Length, LastWriteTime
+          $apps = @(Get-ChildItem $dir -Filter *.exe | Where-Object { $_.Name -notlike 'uninstall*' })
+          if ($apps.Count -ne 1) { throw "expected one app in $dir, found $($apps.Count)" }
+          if ($apps[0].Length -lt 10MB) { throw "$($apps[0].Name) is $($apps[0].Length) bytes, too small to carry the payload" }
 
       - uses: actions/upload-artifact@v4
         with:
