@@ -2,17 +2,17 @@
   "$comment": "Which commit of each sibling repository a release bundles, and which Bun runs it. Pinned to commits rather than to main, so a tag can be rebuilt later and produce the same app, and so a broken commit landing in a sibling repo cannot silently ship. Bump these deliberately, in a commit of their own.",
   "api": {
     "repository": "gastonlarap-a11y/manga-tracker-api",
-    "commit": "d7d3d4a4c421cf3b5529817267ba88b4450da01c"
+    "commit": "a66ca831fbf419c8b53c544007b6eb3d704956df"
   },
   "dashboard": {
     "repository": "gastonlarap-a11y/manga-tracker-dashboard",
-    "commit": "1d80c726073b72939e258b2d851866164c67d988"
+    "commit": "5160596bae1e704a365df6b34f495dfb65f5d2d9"
   },
   "extension": {
     "repository": "gastonlarap-a11y/manga-tracker-extension",
-    "commit": "314c1466343489a73df4c662a3717b4e6292d939"
+    "commit": "f2693b3f5422b54ff7d870799476df29bf9c5f68"
   },
   "bun": {
-    "version": "1.4.2"
+    "version": "1.4.5"
   }
 }
