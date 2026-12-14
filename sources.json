@@ -10,7 +10,7 @@
   },
   "extension": {
     "repository": "gastonlarap-a11y/manga-tracker-extension",
-    "commit": "bf568d6df69f77690dea3f667db00e273be1f467"
+    "commit": "8ddc8ad4dcbc4dd6fe0b8106df517ad58e8f76d5"
   },
   "bun": {
     "version": "1.4.5"
