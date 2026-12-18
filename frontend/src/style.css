@@ -1,15 +1,27 @@
 /*
- * The window's own pages — the status screens and the settings — in the same
- * visual language as the dashboard they surround (manga-tracker-dashboard,
- * src/styles/tokens.css): the same names and the same two themes, dark by
- * default and light when the system is. Custom properties under
- * prefers-color-scheme rather than light-dark(), which WebKit before 17.5
- * does not know.
+ * The window's own pages — the status screens and the settings — drawn with
+ * @galarap/ui, in the same visual language as the dashboard they surround
+ * (manga-tracker-dashboard, src/styles/tokens.css): the same names and the
+ * same two themes, dark by default and light when the system is.
+ *
+ * The kit draws every control; this file says what the window looks like. Its
+ * colours are written once as light-dark(light, dark), as the kit's are, and the
+ * bridge below points the kit's --ui-* properties at them. light-dark() needs
+ * Safari 17.5, which is why the macOS floor is 15 (build/darwin/Info.plist).
  */
 
-:root {
-  color-scheme: light dark;
+@import "tailwindcss";
+@import "@galarap/ui/tokens.css";
+@source "../node_modules/@galarap/ui/dist";
 
+/*
+ * The window's scale, as Tailwind's theme on purpose: `rounded-md` is 14px and
+ * `font-mono` the window's monospace in this window's own markup, and the kit's
+ * `Code` takes that monospace too (--ui-font-mono reads --font-mono). Static so
+ * every value is emitted: the bridge reads them through var(), which Tailwind
+ * does not count as a use.
+ */
+@theme static {
   /* The system's faces: SF Pro on macOS, Segoe UI Variable on Windows. */
   --font-sans:
     system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI Variable Text",
@@ -25,237 +37,172 @@
   --radius-xl: 26px;
   --radius-pill: 999px;
   --ease-out: cubic-bezier(0.22, 1, 0.36, 1);
+
+  /* A status card arriving (App.tsx, behind motion-safe:). */
+  --animate-card-in: card-in 0.4s var(--ease-out) both;
+  @keyframes card-in {
+    from {
+      opacity: 0;
+      translate: 0 10px;
+      scale: 0.98;
+    }
+  }
+
+  --shadow-sm: 0 1px 2px
+    light-dark(oklch(0.2 0.02 270 / 0.08), oklch(0 0 0 / 0.35));
+  --shadow-lg:
+    0 2px 6px light-dark(oklch(0.2 0.02 270 / 0.06), oklch(0 0 0 / 0.3)),
+    0 30px 60px -18px
+      light-dark(oklch(0.2 0.02 270 / 0.3), oklch(0 0 0 / 0.65));
+}
+
+:root {
+  color-scheme: light dark;
+
   --dur-fast: 140ms;
   --dur: 240ms;
 
-  --bg: oklch(0.165 0.012 270);
-  --bg-glow: oklch(0.26 0.06 285 / 0.55);
-  --surface: oklch(0.215 0.013 270);
-  --surface-2: oklch(0.255 0.016 270);
-  --surface-3: oklch(0.3 0.018 270);
-  --raised: oklch(0.34 0.02 270);
-  --line: oklch(1 0 0 / 0.08);
-  --line-strong: oklch(1 0 0 / 0.15);
-  --text: oklch(0.95 0.008 270);
-  --text-2: oklch(0.77 0.018 270);
-  --text-3: oklch(0.67 0.02 270);
-  --accent: oklch(0.74 0.15 280);
-  --accent-strong: oklch(0.62 0.2 280);
-  --on-accent: oklch(0.17 0.04 280);
-  --accent-soft: oklch(0.74 0.15 280 / 0.16);
-  --good: oklch(0.8 0.15 155);
-  --bad: oklch(0.74 0.16 20);
-  --warm: oklch(0.82 0.14 70);
-  --good-soft: oklch(0.8 0.15 155 / 0.14);
-  --bad-soft: oklch(0.74 0.16 20 / 0.15);
-  --warm-soft: oklch(0.82 0.14 70 / 0.15);
+  --bg: light-dark(oklch(0.975 0.005 270), oklch(0.165 0.012 270));
+  --bg-glow: light-dark(oklch(0.9 0.05 285 / 0.6), oklch(0.26 0.06 285 / 0.55));
+  --surface: light-dark(oklch(1 0 0), oklch(0.215 0.013 270));
+  --surface-2: light-dark(oklch(0.962 0.006 270), oklch(0.255 0.016 270));
+  --surface-3: light-dark(oklch(0.93 0.008 270), oklch(0.3 0.018 270));
+  --raised: light-dark(oklch(1 0 0), oklch(0.34 0.02 270));
+  --line: light-dark(oklch(0.25 0.02 270 / 0.09), oklch(1 0 0 / 0.08));
+  --line-strong: light-dark(oklch(0.25 0.02 270 / 0.17), oklch(1 0 0 / 0.15));
+  --text: light-dark(oklch(0.2 0.02 270), oklch(0.95 0.008 270));
+  --text-2: light-dark(oklch(0.42 0.02 270), oklch(0.77 0.018 270));
+  --text-3: light-dark(oklch(0.5 0.02 270), oklch(0.67 0.02 270));
+  --accent: light-dark(oklch(0.52 0.2 280), oklch(0.74 0.15 280));
+  --accent-strong: light-dark(oklch(0.46 0.21 280), oklch(0.62 0.2 280));
+  --on-accent: light-dark(oklch(0.99 0 0), oklch(0.17 0.04 280));
+  --accent-soft: light-dark(oklch(0.52 0.2 280 / 0.1), oklch(0.74 0.15 280 / 0.16));
+  --good: light-dark(oklch(0.5 0.13 155), oklch(0.8 0.15 155));
+  --bad: light-dark(oklch(0.54 0.19 25), oklch(0.74 0.16 20));
+  --warm: light-dark(oklch(0.55 0.14 60), oklch(0.82 0.14 70));
+  --good-soft: light-dark(oklch(0.6 0.13 155 / 0.12), oklch(0.8 0.15 155 / 0.14));
+  --bad-soft: light-dark(oklch(0.6 0.19 25 / 0.1), oklch(0.74 0.16 20 / 0.15));
+  --warm-soft: light-dark(oklch(0.72 0.14 70 / 0.18), oklch(0.82 0.14 70 / 0.15));
 
-  --glass: oklch(0.21 0.014 270 / 0.66);
-  --glass-strong: oklch(0.21 0.014 270 / 0.84);
-  --glass-line: oklch(1 0 0 / 0.1);
-  --glass-hi: inset 0 1px 0 oklch(1 0 0 / 0.07);
+  --glass: light-dark(oklch(0.99 0.003 270 / 0.7), oklch(0.21 0.014 270 / 0.66));
+  --glass-strong: light-dark(
+    oklch(0.99 0.003 270 / 0.88),
+    oklch(0.21 0.014 270 / 0.84)
+  );
+  --glass-line: light-dark(oklch(0.25 0.02 270 / 0.09), oklch(1 0 0 / 0.1));
+  --glass-hi: inset 0 1px 0
+    light-dark(oklch(1 0 0 / 0.8), oklch(1 0 0 / 0.07));
   --glass-blur: blur(28px) saturate(180%);
-  --shadow-sm: 0 1px 2px oklch(0 0 0 / 0.35);
-  --shadow-lg:
-    0 2px 6px oklch(0 0 0 / 0.3), 0 30px 60px -18px oklch(0 0 0 / 0.65);
+  --glass-shadow: var(--glass-hi), var(--shadow-lg);
+  --veil-blur: blur(6px);
 }
 
-@media (prefers-color-scheme: light) {
-  :root {
-    --bg: oklch(0.975 0.005 270);
-    --bg-glow: oklch(0.9 0.05 285 / 0.6);
-    --surface: oklch(1 0 0);
-    --surface-2: oklch(0.962 0.006 270);
-    --surface-3: oklch(0.93 0.008 270);
-    --raised: oklch(1 0 0);
-    --line: oklch(0.25 0.02 270 / 0.09);
-    --line-strong: oklch(0.25 0.02 270 / 0.17);
-    --text: oklch(0.2 0.02 270);
-    --text-2: oklch(0.42 0.02 270);
-    --text-3: oklch(0.5 0.02 270);
-    --accent: oklch(0.52 0.2 280);
-    --accent-strong: oklch(0.46 0.21 280);
-    --on-accent: oklch(0.99 0 0);
-    --accent-soft: oklch(0.52 0.2 280 / 0.1);
-    --good: oklch(0.5 0.13 155);
-    --bad: oklch(0.54 0.19 25);
-    --warm: oklch(0.55 0.14 60);
-    --good-soft: oklch(0.6 0.13 155 / 0.12);
-    --bad-soft: oklch(0.6 0.19 25 / 0.1);
-    --warm-soft: oklch(0.72 0.14 70 / 0.18);
-    --glass: oklch(0.99 0.003 270 / 0.7);
-    --glass-strong: oklch(0.99 0.003 270 / 0.88);
-    --glass-line: oklch(0.25 0.02 270 / 0.09);
-    --glass-hi: inset 0 1px 0 oklch(1 0 0 / 0.8);
-    --shadow-sm: 0 1px 2px oklch(0.2 0.02 270 / 0.08);
-    --shadow-lg:
-      0 2px 6px oklch(0.2 0.02 270 / 0.06),
-      0 30px 60px -20px oklch(0.2 0.02 270 / 0.3);
-  }
+/*
+ * The bridge: the kit reads only --ui-* properties, and here they are the
+ * window's. After the import, so it wins on order. Its contrast is ours now —
+ * the kit measures its own palette, not this one.
+ */
+:root {
+  --ui-canvas: var(--bg);
+  --ui-surface: var(--surface);
+  --ui-surface-overlay: var(--glass-strong);
+  --ui-muted: var(--surface-2);
+  --ui-muted-fg: var(--text-2);
+  --ui-fg: var(--text);
+  --ui-fg-muted: var(--text-2);
+  --ui-border: var(--line);
+  --ui-border-strong: var(--line-strong);
+  --ui-ring: var(--accent);
+  --ui-scrim: oklch(0.12 0.01 270 / 0.42);
+  --ui-accent: var(--accent);
+  --ui-accent-hover: color-mix(in oklab, var(--accent), white 12%);
+  --ui-accent-fg: var(--on-accent);
+  --ui-danger: var(--bad);
+  --ui-success: var(--good);
+  --ui-warning: var(--warm);
+
+  --ui-radius-sm: var(--radius-sm);
+  --ui-radius-md: var(--radius-md);
+  --ui-radius-lg: var(--radius-lg);
+  --ui-shadow-sm: var(--shadow-sm);
+  --ui-shadow-lg: var(--shadow-lg);
+  --ui-ease-out: var(--ease-out);
+  --ui-duration-fast: var(--dur-fast);
+  --ui-duration-base: var(--dur);
+  --ui-dialog-width-xl: 44rem;
+
+  /* Glass: what floats (the settings sheet, a select's list) and the veil. */
+  --ui-overlay-backdrop: var(--glass-blur);
+  --ui-scrim-backdrop: var(--veil-blur);
 }
 
-/* Someone who asked the system for less transparency gets solid surfaces. */
+/* Someone who asked the system for less transparency gets solid surfaces. The
+   kit's glass follows through the bridge. */
 @media (prefers-reduced-transparency: reduce) {
   :root {
     --glass: var(--surface);
     --glass-strong: var(--surface);
     --glass-blur: none;
+    --veil-blur: none;
   }
-}
-
-html,
-body,
-#root {
-  height: 100%;
-  margin: 0;
-}
-
-*,
-*::before,
-*::after {
-  box-sizing: border-box;
-}
-
-body {
-  background:
-    radial-gradient(1000px 520px at 15% -10%, var(--bg-glow), transparent 70%)
-      no-repeat,
-    var(--bg);
-  color: var(--text);
-  font-family: var(--font-sans);
-  font-size: 15px;
-  line-height: 1.5;
-  -webkit-font-smoothing: antialiased;
-  font-synthesis: none;
-}
-
-/* On macOS the window behind this page is the system's material (main.go):
-   painting a background here would hide it. Set before the first frame
-   (main.tsx). */
-:root[data-window="translucent"] body {
-  background: transparent;
-}
-
-svg {
-  display: block;
-  flex: none;
-}
-
-:focus-visible {
-  outline: 2px solid var(--accent);
-  outline-offset: 2px;
-}
-
-code {
-  font-family: var(--font-mono);
-  font-size: 0.82em;
-}
-
-/* ---- buttons, shared by the screens and the settings ---- */
-
-.action {
-  --btn-bg: var(--surface-2);
-  --btn-fg: var(--text);
-  --btn-line: var(--line-strong);
-
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  gap: 0.45em;
-  min-height: 34px;
-  padding: 0 15px;
-  border: 1px solid var(--btn-line);
-  border-radius: var(--radius-pill);
-  background: var(--btn-bg);
-  color: var(--btn-fg);
-  font: inherit;
-  font-size: 0.875rem;
-  font-weight: 560;
-  cursor: pointer;
-  transition:
-    background-color var(--dur-fast),
-    transform var(--dur-fast) var(--ease-out);
-}
-
-.action:hover:not(:disabled) {
-  background: color-mix(in oklab, var(--btn-bg), var(--text) 8%);
-}
-
-.action:active:not(:disabled) {
-  transform: scale(0.97);
-}
-
-.action:disabled {
-  opacity: 0.5;
-  cursor: default;
-}
-
-/* One primary action per screen: the button that does the thing you came for. */
-.primary {
-  --btn-bg: var(--accent);
-  --btn-fg: var(--on-accent);
-  --btn-line: transparent;
-  min-height: 38px;
-  padding: 0 20px;
-  box-shadow: 0 10px 24px -12px var(--accent-strong);
-}
-
-.primary:hover:not(:disabled) {
-  background: color-mix(in oklab, var(--accent), white 12%);
-}
-
-.icon-button {
-  display: inline-grid;
-  place-items: center;
-  width: 36px;
-  height: 36px;
-  padding: 0;
-  border: 0;
-  border-radius: 50%;
-  background: transparent;
-  color: var(--text-2);
-  cursor: pointer;
-  transition:
-    background-color var(--dur-fast),
-    color var(--dur-fast);
-}
-
-.icon-button:hover {
-  background: var(--surface-3);
-  color: var(--text);
-}
-
-.icon-button svg {
-  width: 18px;
-  height: 18px;
-}
-
-.link {
-  padding: 0;
-  border: 0;
-  background: none;
-  color: var(--accent);
-  font: inherit;
-  font-size: 0.86rem;
-  text-align: left;
-  cursor: pointer;
-}
-
-.link:hover {
-  text-decoration: underline;
-  text-underline-offset: 3px;
-}
-
-.row {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: 8px;
 }
 
 @media (prefers-reduced-motion: reduce) {
   :root {
     --dur-fast: 1ms;
     --dur: 1ms;
+  }
+}
+
+/*
+ * The buttons are pills, the window's shape, and the kit has no property for a
+ * button's radius alone. Not layered, so it outranks the kit's utility.
+ */
+[data-slot="button"] {
+  border-radius: var(--radius-pill);
+}
+
+/* Layered, so that a kit utility wins over any of these. */
+@layer base {
+  html,
+  body,
+  #root {
+    height: 100%;
+    margin: 0;
+  }
+
+  /* The kit's popups portal into <body>: the application is a stacking context
+     of its own, so nothing in it can climb above them. */
+  #root {
+    isolation: isolate;
+  }
+
+  body {
+    background:
+      radial-gradient(1000px 520px at 15% -10%, var(--bg-glow), transparent 70%)
+        no-repeat,
+      var(--bg);
+    color: var(--text);
+    font-family: var(--font-sans);
+    font-size: 15px;
+    line-height: 1.5;
+    -webkit-font-smoothing: antialiased;
+    font-synthesis: none;
+  }
+
+  /* On macOS the window behind this page is the system's material (main.go):
+     painting a background here would hide it. Set before the first frame
+     (main.tsx). */
+  :root[data-window="translucent"] body {
+    background: transparent;
+  }
+
+  svg {
+    flex: none;
+  }
+
+  :focus-visible {
+    outline: 2px solid var(--accent);
+    outline-offset: 2px;
   }
 }

@@ -1,3 +1,4 @@
+import { Button, cn, Switch } from "@galarap/ui";
 import { Download, RefreshCw, RotateCw, X } from "lucide-react";
 import { useEffect, useState, useSyncExternalStore } from "react";
 import {
@@ -13,6 +14,8 @@ import {
   shownState,
   startUpdate,
 } from "./selfUpdate";
+import { GLASS_SHADOW, GLASS_STRONG, PRIMARY_GLOW } from "./look";
+import { Actions, Note, Reason, SettingsCard } from "./SettingsParts";
 import { canCheckAgain, noticeFor, updateLine } from "./updateStatus";
 
 /** What a failed action says; the Go side returns codes, never sentences. */
@@ -20,6 +23,10 @@ const UPDATE_PROBLEMS: Record<string, string> = {
   "no-update": "No hay una versión nueva para descargar.",
   "bad-version": "Esa no es una versión.",
 };
+
+/** Where a failure is written: under the notice's row, or in the section. */
+const NOTICE_PROBLEM = "m-0 basis-full text-[0.8rem] text-danger";
+const SECTION_PROBLEM = "m-0 text-[0.88rem] text-danger";
 
 function problemOf(reason: unknown): string {
   const code = String(reason);
@@ -35,9 +42,12 @@ function problemOf(reason: unknown): string {
 function InstallAction({
   status,
   onProblem,
+  size = "md",
 }: {
   status: main.UpdateStatus;
   onProblem: (problem: string) => void;
+  /** `sm` in the corner notice, which is one line over the dashboard. */
+  size?: "sm" | "md";
 }) {
   const stored = useSyncExternalStore(
     installStore.subscribe,
@@ -45,55 +55,55 @@ function InstallAction({
   );
   if (!status.selfUpdate) {
     return (
-      <button
-        type="button"
-        className="action primary"
+      <Button
+        size={size}
+        className={PRIMARY_GLOW}
         onClick={() => {
           OpenUpdatePage().catch((reason: unknown) =>
             onProblem(problemOf(reason)),
           );
         }}
       >
-        <Download aria-hidden="true" />
+        <Download aria-hidden="true" className="size-4" />
         Descargar {status.latest}
-      </button>
+      </Button>
     );
   }
   const install = shownState(stored, status.ready);
   switch (install.kind) {
     case "downloading":
       return (
-        <button type="button" className="action primary" disabled>
+        <Button size={size} className={PRIMARY_GLOW} disabled>
           Descargando…{install.percent === null ? "" : ` ${install.percent} %`}
-        </button>
+        </Button>
       );
     case "ready":
       return (
-        <button
-          type="button"
-          className="action primary"
+        <Button
+          size={size}
+          className={PRIMARY_GLOW}
           onClick={() => void restartToUpdate()}
         >
-          <RotateCw aria-hidden="true" />
+          <RotateCw aria-hidden="true" className="size-4" />
           Reiniciar e instalar
-        </button>
+        </Button>
       );
     case "restarting":
       return (
-        <button type="button" className="action primary" disabled>
+        <Button size={size} className={PRIMARY_GLOW} disabled>
           Reiniciando…
-        </button>
+        </Button>
       );
     default:
       return (
-        <button
-          type="button"
-          className="action primary"
+        <Button
+          size={size}
+          className={PRIMARY_GLOW}
           onClick={() => void startUpdate()}
         >
-          <Download aria-hidden="true" />
+          <Download aria-hidden="true" className="size-4" />
           {install.kind === "failed" ? "Reintentar" : "Actualizar"}
-        </button>
+        </Button>
       );
   }
 }
@@ -111,7 +121,7 @@ function InstallProblem({ className }: { className: string }) {
     <p className={className} role="alert">
       {stored.message}
       {stored.detail !== "" && (
-        <span className="update-detail"> {stored.detail}</span>
+        <span className="opacity-75"> {stored.detail}</span>
       )}
     </p>
   );
@@ -137,15 +147,25 @@ export function UpdateNotice({
   }
 
   return (
-    <aside className="update-notice" aria-label="Versión nueva">
-      <Download aria-hidden="true" />
-      <span className="update-text">
+    // Bottom left, clear of the floating gear on the right, and glass like it:
+    // it floats above the page rather than being part of it.
+    <aside
+      className={cn(
+        GLASS_STRONG,
+        GLASS_SHADOW,
+        "fixed bottom-4 left-4 z-5 flex max-w-[min(440px,calc(100vw-96px))] flex-wrap items-center gap-x-2.5 gap-y-2 rounded-lg border py-2 pr-2 pl-3.5 text-[0.88rem] text-(--text)",
+      )}
+      aria-label="Versión nueva"
+    >
+      <Download aria-hidden="true" className="size-4.5 text-(--accent)" />
+      <span>
         Hay una versión nueva: <strong>{version}</strong>
       </span>
-      <InstallAction status={status} onProblem={setProblem} />
-      <button
-        type="button"
-        className="icon-button"
+      <InstallAction status={status} onProblem={setProblem} size="sm" />
+      <Button
+        variant="ghost"
+        size="icon-sm"
+        className="text-(--text-2)"
         aria-label="No volver a avisar de esta versión"
         title="No volver a avisar de esta versión"
         onClick={() => {
@@ -154,10 +174,10 @@ export function UpdateNotice({
             .catch((reason: unknown) => setProblem(problemOf(reason)));
         }}
       >
-        <X aria-hidden="true" />
-      </button>
-      {problem !== "" && <p className="update-problem">{problem}</p>}
-      <InstallProblem className="update-problem" />
+        <X aria-hidden="true" className="size-4.5" />
+      </Button>
+      {problem !== "" && <p className={NOTICE_PROBLEM}>{problem}</p>}
+      <InstallProblem className={NOTICE_PROBLEM} />
     </aside>
   );
 }
@@ -215,54 +235,51 @@ export function UpdatesSection() {
   }
 
   return (
-    <section className="card">
-      <h3>
-        <RefreshCw aria-hidden="true" />
-        Actualizaciones
-      </h3>
+    <SettingsCard Icon={RefreshCw} title="Actualizaciones">
       {status === null ? (
-        problem === "" && <p className="detail">Comprobando…</p>
+        problem === "" && <Note>Comprobando…</Note>
       ) : (
         <>
-          <p className="detail">{updateLine(status)}</p>
+          <Note>{updateLine(status)}</Note>
           {status.state === "unknown" && status.problem !== "" && (
-            <p className="reason">{status.problem}</p>
+            <p className="m-0">
+              <Reason>{status.problem}</Reason>
+            </p>
           )}
-          <div className="row">
+          <Actions>
             {status.state === "available" && (
               <InstallAction status={status} onProblem={setProblem} />
             )}
             {canCheckAgain(status) && (
-              <button
-                type="button"
-                className="action"
+              <Button
+                variant="outline"
                 disabled={checking}
                 onClick={() => void checkAgain()}
               >
                 {checking ? "Buscando…" : "Buscar de nuevo"}
-              </button>
+              </Button>
             )}
-          </div>
+          </Actions>
           {status.state !== "development" && (
-            <label className="update-toggle">
-              <input
-                type="checkbox"
+            // Applied the moment it is flipped, which is what a switch says.
+            <label className="flex items-center gap-2 text-[0.88rem]">
+              <Switch
                 checked={status.state !== "off"}
-                onChange={(event) => void setChecks(event.target.checked)}
+                onCheckedChange={(on) => void setChecks(on)}
               />
               Buscar versiones nuevas al abrir la app
             </label>
           )}
-          <p className="detail update-privacy">
+          <Note tone="quiet">
             Para saberlo, la app le pregunta a GitHub una vez por apertura. No
             se envía nada tuyo; GitHub solo ve la dirección desde la que llega
             la pregunta. "Actualizar" descarga el instalador, lo compara con la
             suma que publicó la versión y, al reiniciar, queda instalada.
-          </p>
+          </Note>
         </>
       )}
-      {problem !== "" && <p className="detail bad">{problem}</p>}
-      <InstallProblem className="detail bad" />
-    </section>
+      {problem !== "" && <Note tone="bad">{problem}</Note>}
+      <InstallProblem className={SECTION_PROBLEM} />
+    </SettingsCard>
   );
 }

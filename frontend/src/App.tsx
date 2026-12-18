@@ -5,12 +5,20 @@ import {
   CircleX,
   Download,
   Info,
-  LoaderCircle,
   type LucideIcon,
   Settings,
   TriangleAlert,
   Wrench,
 } from "lucide-react";
+import {
+  Alert,
+  AlertDescription,
+  Button,
+  Card,
+  CardTitle,
+  cn,
+  Spinner,
+} from "@galarap/ui";
 import { type ReactNode, useCallback, useEffect, useRef, useState } from "react";
 import {
   CheckForUpdate,
@@ -22,8 +30,8 @@ import {
 import type { installer, main } from "../wailsjs/go/models";
 import { hello, readFrameMessage } from "./bridge";
 import { SettingsDialog } from "./Settings";
+import { GLASS, GLASS_SHADOW, GLASS_STRONG, PRIMARY_GLOW } from "./look";
 import { UpdateNotice } from "./Updates";
-import "./App.css";
 
 /**
  * How long the dashboard has to answer the greeting before this window stops
@@ -229,7 +237,7 @@ export function App({ translucent }: { translucent: boolean }) {
   const openSettings = useCallback(() => setSettingsOpen(true), []);
 
   return (
-    <div className="app">
+    <div className="relative flex h-screen flex-col">
       {view.kind === "connected" ? (
         <>
           {/* The dashboard is served by the backend, so inside this frame it
@@ -238,7 +246,7 @@ export function App({ translucent }: { translucent: boolean }) {
               date. It is the whole window: its bar is the only one. */}
           <iframe
             ref={frame}
-            className="dashboard"
+            className="w-full flex-1 border-0 bg-transparent"
             src={view.baseUrl}
             title="Manga Tracker"
             onLoad={() => {
@@ -261,15 +269,20 @@ export function App({ translucent }: { translucent: boolean }) {
             }}
           />
           {bridge === "silent" && (
-            <button
-              type="button"
-              className="floating-gear"
+            <Button
+              variant="outline"
+              size="icon-lg"
+              className={cn(
+                GLASS_STRONG,
+                GLASS_SHADOW,
+                "fixed right-4 bottom-4 z-5 text-(--text)",
+              )}
               onClick={openSettings}
               aria-label="Configuración"
               title="Configuración"
             >
-              <Settings aria-hidden="true" />
-            </button>
+              <Settings aria-hidden="true" className="size-5" />
+            </Button>
           )}
         </>
       ) : (
@@ -306,13 +319,32 @@ export function App({ translucent }: { translucent: boolean }) {
 
 type Tone = "neutral" | "busy" | "good" | "warn" | "bad";
 
+/** The colours of the badge above a screen's title, by tone. */
+const TONES: Record<Tone, string> = {
+  neutral: "bg-(--surface-2) text-(--text-2)",
+  busy: "bg-(--accent-soft) text-(--accent)",
+  good: "bg-(--good-soft) text-(--good)",
+  warn: "bg-(--warm-soft) text-(--warm)",
+  bad: "bg-(--bad-soft) text-(--bad)",
+};
+
 interface Screen {
-  readonly Icon: LucideIcon;
+  /** "spinner" for work in progress: the kit's, which turns on its own. */
+  readonly Icon: LucideIcon | "spinner";
   readonly tone: Tone;
   readonly title: string;
   readonly body?: ReactNode;
   readonly reason?: string;
   readonly actions?: ReactNode;
+}
+
+/** The sentence under a screen's title. */
+function Detail({ children }: { children: ReactNode }) {
+  return (
+    <p className="m-0 text-[0.92rem] leading-[1.55] text-pretty text-(--text-2)">
+      {children}
+    </p>
+  );
 }
 
 function StatusScreen({
@@ -329,39 +361,78 @@ function StatusScreen({
   onSettings: () => void;
 }) {
   const lookAgain = (
-    <button type="button" className="action" onClick={onLook}>
+    <Button variant="outline" onClick={onLook}>
       Buscar de nuevo
-    </button>
+    </Button>
   );
   const screen = screenFor(view, { lookAgain, onLook, onInstall, onStart });
   const { Icon } = screen;
 
   return (
-    <main className="screen">
-      <button
-        type="button"
-        className="screen-gear"
+    <main className="relative grid flex-1 place-items-center overflow-auto px-6 py-10 select-none">
+      <Button
+        variant="outline"
+        size="icon-md"
+        className={cn(
+          GLASS,
+          "absolute top-3.5 right-3.5 text-(--text-2) hover:text-(--text)",
+        )}
         onClick={onSettings}
         aria-label="Configuración"
         title="Configuración"
       >
-        <Settings aria-hidden="true" />
-      </button>
-      <section className="status-card" aria-live="polite">
-        <div className="brand">
-          <span className="brand-mark" aria-hidden="true">
-            <BookOpen />
+        <Settings aria-hidden="true" className="size-4.5" />
+      </Button>
+      <Card
+        className={cn(
+          GLASS,
+          GLASS_SHADOW,
+          "w-[min(35rem,100%)] items-center gap-3.5 rounded-xl px-8 pt-7.5 pb-7 text-center motion-safe:animate-card-in",
+        )}
+        aria-live="polite"
+      >
+        <div className="inline-flex items-center gap-2.5 text-[0.85rem] font-[650] text-(--text-2)">
+          <span
+            className="grid size-6.5 place-items-center rounded-[8px] bg-linear-135 from-[oklch(0.74_0.16_300)] to-[oklch(0.6_0.2_262)] text-[oklch(0.99_0_0)] shadow-[inset_0_1px_0_oklch(1_0_0/0.35)]"
+            aria-hidden="true"
+          >
+            <BookOpen className="size-[15px]" />
           </span>
           Manga Tracker
         </div>
-        <span className={`status-icon tone-${screen.tone}`} aria-hidden="true">
-          <Icon />
+        <span
+          className={cn(
+            "mt-1.5 grid size-15 place-items-center rounded-[20px]",
+            TONES[screen.tone],
+          )}
+          aria-hidden="true"
+        >
+          {Icon === "spinner" ? (
+            <Spinner size="lg" />
+          ) : (
+            <Icon className="size-7" />
+          )}
         </span>
-        <h1>{screen.title}</h1>
+        <CardTitle
+          level={1}
+          className="font-display text-[1.32rem] leading-[1.25] font-[720] tracking-[-0.015em] text-balance"
+        >
+          {screen.title}
+        </CardTitle>
         {screen.body}
-        {screen.reason && <p className="detail reason">{screen.reason}</p>}
-        {screen.actions && <div className="row">{screen.actions}</div>}
-      </section>
+        {screen.reason && (
+          <Alert variant="danger" className="w-full text-left">
+            <AlertDescription className="font-mono text-[0.8rem] break-words whitespace-pre-wrap text-(--bad) select-text">
+              {screen.reason}
+            </AlertDescription>
+          </Alert>
+        )}
+        {screen.actions && (
+          <div className="mt-1 flex flex-wrap items-center justify-center gap-2">
+            {screen.actions}
+          </div>
+        )}
+      </Card>
     </main>
   );
 }
@@ -378,7 +449,7 @@ function screenFor(
   switch (view.kind) {
     case "looking":
       return {
-        Icon: LoaderCircle,
+        Icon: "spinner",
         tone: "busy",
         title: "Buscando Manga Tracker en tu computadora…",
       };
@@ -388,24 +459,20 @@ function screenFor(
         tone: "neutral",
         title: "Todavía no está instalado en esta computadora.",
         body: (
-          <p className="detail">
+          <Detail>
             Se instala en un momento y queda funcionando solo: arranca cada vez
             que inicies sesión, sin que tengas que abrir esta ventana.
-          </p>
+          </Detail>
         ),
         actions: (
-          <button
-            type="button"
-            className="action primary"
-            onClick={handlers.onInstall}
-          >
+          <Button className={PRIMARY_GLOW} onClick={handlers.onInstall}>
             Instalar Manga Tracker
-          </button>
+          </Button>
         ),
       };
     case "installing":
       return {
-        Icon: LoaderCircle,
+        Icon: "spinner",
         tone: "busy",
         title: "Instalando y arrancando el servicio…",
       };
@@ -415,28 +482,24 @@ function screenFor(
         tone: "warn",
         title: "Manga Tracker está instalado, pero ahora mismo no responde.",
         body: (
-          <p className="detail">
+          <Detail>
             Puede estar reiniciándose después de una actualización. Si acabás de
             actualizar, esperá unos segundos y buscá de nuevo. Si no, arrancalo
             desde acá: tu biblioteca y tu configuración quedan como están.
-          </p>
+          </Detail>
         ),
         actions: (
           <>
-            <button
-              type="button"
-              className="action primary"
-              onClick={handlers.onStart}
-            >
+            <Button className={PRIMARY_GLOW} onClick={handlers.onStart}>
               Arrancar el servicio
-            </button>
+            </Button>
             {handlers.lookAgain}
           </>
         ),
       };
     case "starting":
       return {
-        Icon: LoaderCircle,
+        Icon: "spinner",
         tone: "busy",
         title: "Arrancando el servicio…",
       };
@@ -446,12 +509,12 @@ function screenFor(
         tone: "warn",
         title: "No pude averiguar si Manga Tracker está instalado.",
         body: (
-          <p className="detail">
+          <Detail>
             No respondió nada, y tampoco pude preguntarle al servicio. No te
             ofrezco instalarlo porque no sé qué hay en esta computadora, y
             reinstalar encima de una instalación que funciona borraría su
             configuración.
-          </p>
+          </Detail>
         ),
         actions: handlers.lookAgain,
       };
@@ -461,10 +524,10 @@ function screenFor(
         tone: "neutral",
         title: "Esta versión no trae el servidor incluido.",
         body: (
-          <p className="detail">
+          <Detail>
             Es una compilación de desarrollo. Para verla funcionar, arrancá el
             backend por tu cuenta, o usá el instalador publicado.
-          </p>
+          </Detail>
         ),
         actions: handlers.lookAgain,
       };
@@ -475,11 +538,11 @@ function screenFor(
         title:
           "No pude preparar el servidor de Manga Tracker en esta computadora.",
         body: (
-          <p className="detail">
+          <Detail>
             Tu biblioteca no se tocó: vive fuera de la carpeta que se estaba
             escribiendo. Suele ser falta de espacio en el disco, o un permiso
             sobre la carpeta de datos. Buscar de nuevo lo vuelve a intentar.
-          </p>
+          </Detail>
         ),
         reason: view.detail,
         actions: handlers.lookAgain,
@@ -498,9 +561,9 @@ function screenFor(
         title: FAILURES[view.action],
         reason: view.reason,
         actions: (
-          <button type="button" className="action" onClick={handlers.onLook}>
+          <Button variant="outline" onClick={handlers.onLook}>
             Reintentar
-          </button>
+          </Button>
         ),
       };
   }

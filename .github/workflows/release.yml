@@ -344,6 +344,12 @@ jobs:
           body: |
             ## Instalación
 
+            **macOS 15 (Sequoia) o posterior.** En macOS 13 o 14 esta versión no
+            abre: no la instales ni toques "Actualizar" desde la app. Si ya lo
+            hiciste, bajá el `.dmg` de la versión anterior y arrastralo a
+            Aplicaciones; tu biblioteca no se pierde, y el servicio sigue
+            registrando lecturas mientras tanto.
+
             **macOS** (Apple Silicon — M1 en adelante): abrí el `.dmg` y arrastrá
             la app a Aplicaciones. La primera vez macOS va a avisar que no
             reconoce al desarrollador: Ajustes del Sistema → Privacidad y

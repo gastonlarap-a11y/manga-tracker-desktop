@@ -21,10 +21,20 @@ rules that must always hold stay in AGENTS.md and `.claude/rules/`).
   carries nothing, `Available()` says so, and `wails dev` keeps working
 - `frontend/` — React 19 + Vite 8 + TypeScript 7 (same stack as the dashboard), built with
   **Bun**; `wails.json` points `frontend:install`/`frontend:build` at it. The window's own
-  pages (status screens, settings) share the dashboard's design tokens (`src/style.css`):
-  same colour names, dark by default and light when the system is. `src/bridge.ts` is this
-  side of the frame protocol; `src/theme.ts` keeps the Windows window background on the
-  system theme
+  pages (status screens, settings) are drawn with **`@galarap/ui`** on Tailwind CSS v4, and
+  there is no other stylesheet: `src/style.css` imports Tailwind and the kit's tokens, holds
+  the dashboard's design tokens (same colour names, each one `light-dark()`, dark by default
+  and light when the system is), the window's scale as Tailwind's `@theme` (so `rounded-md`
+  is 14px here, on purpose), and the **bridge** that restates the kit's `--ui-*` properties
+  from those tokens. Two things there are deliberate: the buttons are pills by one unlayered
+  rule on `[data-slot="button"]`, since the kit has no property for a button's radius alone;
+  and the window's own base rules sit in `@layer base`, because unlayered they would beat
+  the kit's utilities (a global `:focus-visible` drew a second ring inside every `Input`).
+  `src/look.ts` holds the glass the window repeats on kit components, as utilities
+  tailwind-merge recognises; `src/SettingsParts.tsx` the parts every settings section is
+  built from. `lucide-react` stays, for the glyphs: the kit ships no icon set.
+  `src/bridge.ts` is this side of the frame protocol; `src/theme.ts` keeps the Windows window
+  background on the system theme
 - `frontend/wailsjs/` — generated bindings (`wails build`/`wails dev` regenerate them)
 - `internal/browsers/` — which Chromium browsers are installed, and opening **one specific
   one**: someone whose default is Safari still wants the extension in Brave

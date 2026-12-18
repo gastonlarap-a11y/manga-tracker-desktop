@@ -1,5 +1,35 @@
-import { Cloud, Globe, Info, Puzzle, X } from "lucide-react";
-import { useCallback, useEffect, useRef, useState } from "react";
+import {
+  Button,
+  Code,
+  Collapsible,
+  CollapsiblePanel,
+  CollapsibleTrigger,
+  cn,
+  DescriptionList,
+  DescriptionListDetails,
+  DescriptionListItem,
+  DescriptionListTerm,
+  Dialog,
+  DialogCloseButton,
+  DialogContent,
+  DialogHeader,
+  DialogTitle,
+  Field,
+  FieldLabel,
+  Input,
+  RadioCard,
+  RadioGroup,
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  Tabs,
+  TabsList,
+  TabsPanel,
+  TabsTab,
+} from "@galarap/ui";
+import { ChevronRight, Cloud, Globe, Info, Puzzle } from "lucide-react";
+import { type ReactNode, useCallback, useEffect, useState } from "react";
 import {
   ClearSync,
   DiagnoseSync,
@@ -14,7 +44,6 @@ import {
 } from "../wailsjs/go/main/App";
 import type { browsers, main } from "../wailsjs/go/models";
 import { Environment } from "../wailsjs/runtime/runtime";
-import "./Settings.css";
 import {
   ACTION_FAILED,
   fileManagerLabel,
@@ -25,6 +54,8 @@ import {
   sinceLabel,
 } from "./syncOutcome";
 import { BackupSection } from "./Backup";
+import { GLASS_SHADOW, PRIMARY_GLOW } from "./look";
+import { Actions, Inset, Note, Reason, SettingsCard } from "./SettingsParts";
 import { UpdatesSection } from "./Updates";
 
 /**
@@ -81,21 +112,6 @@ const EMPTY_FIELDS: Entry = {
 };
 
 export function SettingsDialog({ onClose }: { onClose: () => void }) {
-  const dialog = useRef<HTMLDialogElement>(null);
-  // A native modal: the browser traps focus inside it, turns Escape into a
-  // `cancel` and draws the backdrop. Guarded because StrictMode runs this
-  // twice, and a second showModal() on an open dialog throws.
-  //
-  // It is never closed by the browser, only unmounted by the parent: every way
-  // out calls onClose directly. Waiting for the dialog's own `close` event
-  // instead left it closed but mounted wherever that event was late — the
-  // window then believed the settings were still open.
-  useEffect(() => {
-    const node = dialog.current;
-    if (node !== null && !node.open) {
-      node.showModal();
-    }
-  }, []);
   const [settings, setSettings] = useState<main.Settings | null>(null);
   const [wantsSync, setWantsSync] = useState(false);
   // The form is a thing you open, not the default view. With sync already
@@ -103,10 +119,8 @@ export function SettingsDialog({ onClose }: { onClose: () => void }) {
   // made someone ask whether both tabs had to be completed.
   const [editing, setEditing] = useState(false);
   const [entry, setEntry] = useState<Entry>(EMPTY_FIELDS);
-  const [showPassword, setShowPassword] = useState(false);
   const [database, setDatabase] = useState("");
   const [saving, setSaving] = useState<Saving>({ kind: "idle" });
-  const [manualOpen, setManualOpen] = useState(false);
   // Qué acción está corriendo sobre una conexión ya configurada, para que cada
   // botón muestre su propio "…" y no se puedan disparar dos a la vez.
   const [busy, setBusy] = useState<"none" | "retrying">("none");
@@ -250,7 +264,6 @@ export function SettingsDialog({ onClose }: { onClose: () => void }) {
         setWantsSync(false);
         setEditing(false);
         setEntry(EMPTY_FIELDS);
-        setShowPassword(false);
         setSaving({ kind: "idle" });
         load();
       })
@@ -289,91 +302,90 @@ export function SettingsDialog({ onClose }: { onClose: () => void }) {
     [load],
   );
 
+  const connectionLine = !settings?.syncLive.asked
+    ? "plain"
+    : settings.syncLive.connected
+      ? "good"
+      : "bad";
+
   return (
-    // biome-ignore lint/a11y/useKeyWithClickEvents: a click that lands on the dialog itself is one on its backdrop (the sheet inside fills the rest); Escape already closes it from the keyboard.
-    <dialog
-      ref={dialog}
-      className="dialog"
-      aria-label="Configuración"
-      onCancel={(event) => {
-        event.preventDefault();
-        onClose();
-      }}
-      onClick={(event) => {
-        if (event.target === event.currentTarget) {
+    // Controlled, and never closed by itself: every way out (the X, Escape, a
+    // click on the veil) asks onOpenChange, which calls onClose, and the parent
+    // unmounts it. Waiting for a close event of its own instead once left it
+    // closed but mounted, and the window believed the settings were still open.
+    <Dialog
+      open
+      onOpenChange={(open) => {
+        if (!open) {
           onClose();
         }
       }}
     >
-      <div className="sheet">
-        <header className="dialog-head">
-          <h2>Configuración</h2>
-          <button
-            type="button"
-            className="icon-button"
-            onClick={onClose}
-            aria-label="Cerrar"
-            title="Cerrar"
-          >
-            <X aria-hidden="true" />
-          </button>
-        </header>
+      <DialogContent
+        size="xl"
+        // Near the top, centred across: a long sheet that starts
+        // mid-window would open with its first section out of sight.
+        viewportProps={{ className: "items-start px-6 py-[5vh]" }}
+        className={cn(
+          GLASS_SHADOW,
+          "gap-3.5 rounded-xl border-(color:--glass-line) px-5 pt-4.5 pb-5.5",
+        )}
+      >
+        <DialogCloseButton label="Cerrar" />
+        <DialogHeader>
+          <DialogTitle className="font-display text-[1.3rem] font-[740] tracking-[-0.015em]">
+            Configuración
+          </DialogTitle>
+        </DialogHeader>
 
         {settings === null ? (
           loadError === "" ? (
-            <p className="detail">Leyendo la configuración…</p>
+            <Note>Leyendo la configuración…</Note>
           ) : (
-            <div className="fields">
-              <p className="detail bad">
+            <Inset>
+              <Note tone="bad">
                 No pude leer la configuración.
-                <span className="reason"> {loadError}</span>
-              </p>
-              <div className="row">
-                <button type="button" className="action" onClick={load}>
+                <Reason>{loadError}</Reason>
+              </Note>
+              <Actions>
+                <Button variant="outline" onClick={load}>
                   Reintentar
-                </button>
-              </div>
-            </div>
+                </Button>
+              </Actions>
+            </Inset>
           )
         ) : (
           <>
-            <section className="card">
-              <h3>
-                <Cloud aria-hidden="true" />
-                Sincronización
-              </h3>
-              <p className="detail">
+            <SettingsCard Icon={Cloud} title="Sincronización">
+              <Note>
                 Por defecto tus lecturas viven sólo en esta computadora. Si
                 querés tenerlas en varias, o un respaldo fuera del equipo, podés
                 usar una base de datos propia. Es opcional.
-              </p>
+              </Note>
 
               {settings.problem !== "" ? (
-                <p className="detail bad">
+                <Note tone="bad">
                   No pude preguntarle al servicio cómo está, así que no sé si
                   hay sincronización configurada.
-                  <span className="reason"> {settings.problem}</span>
-                </p>
+                  <Reason>{settings.problem}</Reason>
+                </Note>
               ) : (
                 !settings.installed && (
-                  <p className="detail">
+                  <Note>
                     Primero hay que instalar Manga Tracker en esta computadora.
-                  </p>
+                  </Note>
                 )
               )}
 
               {/* Already synchronising, and not in the middle of changing it:
                   the answer to "am I connected?" comes before any form. */}
               {settings.syncConfigured && !editing && (
-                <div className="fields">
-                  <p
-                    className={`detail status-line ${
-                      !settings.syncLive.asked
-                        ? ""
-                        : settings.syncLive.connected
-                          ? "good"
-                          : "bad"
-                    }`}
+                <Inset>
+                  {/* The one-line answer to "is sync working?", led by a dot
+                      in its colour. */}
+                  <Note
+                    tone={connectionLine}
+                    className="flex flex-wrap items-baseline gap-x-2 gap-y-1 font-semibold before:size-2 before:self-center before:rounded-full before:bg-current before:shadow-[0_0_0_3px_color-mix(in_oklab,currentColor_20%,transparent)] before:content-['']"
                   >
                     {!settings.syncLive.asked
                       ? "Configurada, pero no pude preguntarle al servidor cómo está."
@@ -387,64 +399,51 @@ export function SettingsDialog({ onClose }: { onClose: () => void }) {
                     {settings.syncLive.asked &&
                       !settings.syncLive.connected &&
                       settings.syncLive.lastError !== "" && (
-                        <span className="reason">
-                          {" "}
+                        <Reason className="basis-full">
                           {settings.syncLive.lastError}
-                        </span>
+                        </Reason>
                       )}
-                  </p>
+                  </Note>
 
                   {/* Por qué no conecta, probado en vez de deducido del texto
                       del driver. Esa cadena queda arriba como detalle técnico;
                       esta frase es la que dice qué hay que revisar. */}
                   {settings.syncLive.asked &&
                     !settings.syncLive.connected &&
-                    reach !== "" && (
-                      <p className="detail">
-                        {REACH_REASONS[reach] ?? reach}
-                      </p>
-                    )}
+                    reach !== "" && <Note>{REACH_REASONS[reach] ?? reach}</Note>}
 
-                  <dl className="status">
-                    <dt>Servidor</dt>
-                    <dd>
-                      <code>{settings.syncHost}</code>
-                    </dd>
-                    <dt>Base de datos</dt>
-                    <dd>
-                      <code>{settings.syncDb}</code>
-                    </dd>
-                    <dt>Contraseña</dt>
-                    <dd>
+                  <Facts>
+                    <Fact term="Servidor">
+                      <Code className="break-all">{settings.syncHost}</Code>
+                    </Fact>
+                    <Fact term="Base de datos">
+                      <Code className="break-all">{settings.syncDb}</Code>
+                    </Fact>
+                    <Fact term="Contraseña">
                       {settings.secretInConfig
                         ? "en la configuración del servicio (archivo protegido)"
                         : "en el llavero del sistema"}
-                    </dd>
+                    </Fact>
                     {reach === "unreachable" && address !== "" && (
-                      <>
-                        <dt>IP de esta computadora</dt>
-                        <dd>
-                          <code>{address}</code>
-                        </dd>
-                      </>
+                      <Fact term="IP de esta computadora">
+                        <Code>{address}</Code>
+                      </Fact>
                     )}
-                  </dl>
-                  <div className="row">
+                  </Facts>
+                  <Actions>
                     {!settings.syncLive.connected && (
-                      <button
-                        type="button"
-                        className="action"
+                      <Button
+                        variant="outline"
                         onClick={retry}
                         disabled={busy !== "none"}
                       >
                         {busy === "retrying"
                           ? "Reintentando…"
                           : "Reintentar ahora"}
-                      </button>
+                      </Button>
                     )}
-                    <button
-                      type="button"
-                      className="action"
+                    <Button
+                      variant="outline"
                       onClick={() => {
                         setEditing(true);
                         setWantsSync(true);
@@ -452,37 +451,36 @@ export function SettingsDialog({ onClose }: { onClose: () => void }) {
                       }}
                     >
                       Cambiar
-                    </button>
-                    <button type="button" className="action" onClick={turnOff}>
+                    </Button>
+                    <Button variant="outline" onClick={turnOff}>
                       Apagar
-                    </button>
-                  </div>
+                    </Button>
+                  </Actions>
 
                   {/* La salida del estado degradado. Antes no había ninguna: la
                       contraseña entraba al archivo del servicio y se quedaba
                       ahí, porque el botón para volver al llavero sólo aparecía
                       con la sincronización apagada. */}
                   {settings.secretInConfig && settings.hasStoredCredential && (
-                    <div className="fields">
-                      <p className="detail">
+                    <Inset>
+                      <Note>
                         La contraseña está en el archivo de configuración del
                         servicio porque alguna vez la conexión no levantó. Si ya
                         funciona, podés devolverla al llavero del sistema sin
                         volver a escribirla.
-                      </p>
-                      <div className="row">
-                        <button
-                          type="button"
-                          className="action"
+                      </Note>
+                      <Actions>
+                        <Button
+                          variant="outline"
                           onClick={() => reuse(settings.syncDb)}
                           disabled={saving.kind === "saving"}
                         >
                           Devolver la contraseña al llavero
-                        </button>
-                      </div>
-                    </div>
+                        </Button>
+                      </Actions>
+                    </Inset>
                   )}
-                </div>
+                </Inset>
               )}
 
               {/* Only on an installed machine. The credential survives an
@@ -492,159 +490,120 @@ export function SettingsDialog({ onClose }: { onClose: () => void }) {
               {settings.installed &&
                 settings.hasStoredCredential &&
                 !settings.syncConfigured && (
-                <div className="fields">
-                  <p className="detail">
-                    Esta computadora ya tiene guardada una conexión de una
-                    configuración anterior. Podés seguir usándola sin volver a
-                    escribirla.
-                  </p>
-                  <div className="row">
-                    <button
-                      type="button"
-                      className="action primary"
-                      onClick={() => reuse(database)}
-                      disabled={saving.kind === "saving"}
-                    >
-                      {saving.kind === "saving"
-                        ? "Conectando…"
-                        : "Usar la que ya tenía"}
-                    </button>
-                  </div>
-                </div>
-              )}
+                  <Inset>
+                    <Note>
+                      Esta computadora ya tiene guardada una conexión de una
+                      configuración anterior. Podés seguir usándola sin volver a
+                      escribirla.
+                    </Note>
+                    <Actions>
+                      <Button
+                        className={PRIMARY_GLOW}
+                        onClick={() => reuse(database)}
+                        disabled={saving.kind === "saving"}
+                      >
+                        {saving.kind === "saving"
+                          ? "Conectando…"
+                          : "Usar la que ya tenía"}
+                      </Button>
+                    </Actions>
+                  </Inset>
+                )}
 
+              {/* Where the library lives: two cards to pick from, not two bare
+                  radios. */}
               {(!settings.syncConfigured || editing) && (
-                <div className="choice">
-                  <label>
-                    <input
-                      type="radio"
-                      name="sync"
-                      checked={!wantsSync}
-                      onChange={() => setWantsSync(false)}
-                    />
-                    Sólo en esta computadora
-                  </label>
-                  <label>
-                    <input
-                      type="radio"
-                      name="sync"
-                      checked={wantsSync}
-                      disabled={!settings.installed}
-                      onChange={() => setWantsSync(true)}
-                    />
+                <RadioGroup
+                  aria-label="Dónde viven tus lecturas"
+                  value={wantsSync ? "mine" : "local"}
+                  onValueChange={(value) => setWantsSync(value === "mine")}
+                  className="grid grid-cols-2 gap-2"
+                >
+                  <RadioCard value="local">Sólo en esta computadora</RadioCard>
+                  <RadioCard value="mine" disabled={!settings.installed}>
                     También en una base de datos mía
-                  </label>
-                </div>
+                  </RadioCard>
+                </RadioGroup>
               )}
 
               {wantsSync && (!settings.syncConfigured || editing) && (
-                <div className="fields">
-                  <div className="row tabs">
-                    <button
-                      type="button"
-                      className={`link${entry.kind === "fields" ? " chosen" : ""}`}
-                      onClick={() => setEntry(EMPTY_FIELDS)}
-                    >
-                      Escribir los datos
-                    </button>
-                    <button
-                      type="button"
-                      className={`link${entry.kind === "paste" ? " chosen" : ""}`}
-                      onClick={() => setEntry({ kind: "paste", url: "" })}
-                    >
-                      Pegar la dirección completa
-                    </button>
-                  </div>
-
-                  {entry.kind === "fields" ? (
-                    <>
-                      <label className="field">
-                        <span>Servidor</span>
-                        <input
-                          value={entry.address}
-                          onChange={(event) =>
-                            setEntry({ ...entry, address: event.target.value })
-                          }
-                          placeholder="servidor:27017/?tls=true"
-                          spellCheck={false}
-                        />
-                      </label>
-                      <label className="field">
-                        <span>Usuario</span>
-                        <input
-                          value={entry.user}
-                          onChange={(event) =>
-                            setEntry({ ...entry, user: event.target.value })
-                          }
-                          spellCheck={false}
-                          autoComplete="off"
-                        />
-                      </label>
-                      <label className="field">
-                        <span>Contraseña</span>
-                        <input
-                          type={showPassword ? "text" : "password"}
-                          value={entry.password}
-                          onChange={(event) =>
-                            setEntry({ ...entry, password: event.target.value })
-                          }
-                          spellCheck={false}
-                          autoComplete="off"
-                        />
-                      </label>
-                      <p className="detail">
-                        Escrita acá, una contraseña con{" "}
-                        <code>@</code>, <code>:</code>, <code>/</code> o{" "}
-                        <code>%</code> funciona. Metida a mano dentro de la
-                        dirección, no.
-                      </p>
-                    </>
-                  ) : (
-                    <label className="field">
-                      <span>Dirección</span>
-                      <input
-                        type={showPassword ? "text" : "password"}
-                        value={entry.url}
-                        onChange={(event) =>
-                          setEntry({ kind: "paste", url: event.target.value })
-                        }
-                        placeholder="mongodb://usuario:contraseña@servidor:27017/?tls=true"
-                        spellCheck={false}
-                        autoComplete="off"
-                      />
-                    </label>
-                  )}
-
-                  <button
-                    type="button"
-                    className="link"
-                    onClick={() => setShowPassword(!showPassword)}
+                <Inset>
+                  {/* Which way the connection is being typed: two forms of the
+                      same thing, so a segmented choice. */}
+                  <Tabs
+                    value={entry.kind}
+                    onValueChange={(kind) =>
+                      setEntry(
+                        kind === "paste" ? { kind: "paste", url: "" } : EMPTY_FIELDS,
+                      )
+                    }
+                    className="grid gap-2.5"
                   >
-                    {showPassword ? "Ocultar" : "Mostrar"} la contraseña
-                  </button>
+                    <TabsList variant="segmented" className="w-fit">
+                      <TabsTab value="fields">Escribir los datos</TabsTab>
+                      <TabsTab value="paste">Pegar la dirección completa</TabsTab>
+                    </TabsList>
+                    <TabsPanel value="fields" className="grid gap-2.5">
+                      {entry.kind === "fields" && (
+                        <>
+                          <TextField
+                            label="Servidor"
+                            value={entry.address}
+                            onChange={(address) => setEntry({ ...entry, address })}
+                            placeholder="servidor:27017/?tls=true"
+                          />
+                          <TextField
+                            label="Usuario"
+                            value={entry.user}
+                            onChange={(user) => setEntry({ ...entry, user })}
+                            autoComplete="off"
+                          />
+                          <TextField
+                            label="Contraseña"
+                            secret
+                            value={entry.password}
+                            onChange={(password) =>
+                              setEntry({ ...entry, password })
+                            }
+                          />
+                          <Note>
+                            Escrita acá, una contraseña con <Code>@</Code>,{" "}
+                            <Code>:</Code>, <Code>/</Code> o <Code>%</Code>{" "}
+                            funciona. Metida a mano dentro de la dirección, no.
+                          </Note>
+                        </>
+                      )}
+                    </TabsPanel>
+                    <TabsPanel value="paste" className="grid gap-2.5">
+                      {entry.kind === "paste" && (
+                        <TextField
+                          label="Dirección"
+                          secret
+                          value={entry.url}
+                          onChange={(url) => setEntry({ kind: "paste", url })}
+                          placeholder="mongodb://usuario:contraseña@servidor:27017/?tls=true"
+                        />
+                      )}
+                    </TabsPanel>
+                  </Tabs>
 
-                  <label className="field">
-                    <span>Base de datos</span>
-                    <input
-                      value={database}
-                      onChange={(event) => setDatabase(event.target.value)}
-                      placeholder="mangatracker"
-                      spellCheck={false}
-                    />
-                  </label>
-                  <div className="row">
-                    <button
-                      type="button"
-                      className="action primary"
+                  <TextField
+                    label="Base de datos"
+                    value={database}
+                    onChange={setDatabase}
+                    placeholder="mangatracker"
+                  />
+                  <Actions>
+                    <Button
+                      className={PRIMARY_GLOW}
                       onClick={save}
                       disabled={saving.kind === "saving"}
                     >
                       {saving.kind === "saving" ? "Guardando…" : "Guardar y conectar"}
-                    </button>
+                    </Button>
                     {editing && (
-                      <button
-                        type="button"
-                        className="action"
+                      <Button
+                        variant="outline"
                         onClick={() => {
                           setEditing(false);
                           setEntry(EMPTY_FIELDS);
@@ -652,190 +611,170 @@ export function SettingsDialog({ onClose }: { onClose: () => void }) {
                         }}
                       >
                         Cancelar
-                      </button>
+                      </Button>
                     )}
-                  </div>
-                </div>
+                  </Actions>
+                </Inset>
               )}
 
               {/* Outside the form on purpose: the same outcomes apply whether
                   the credential was typed or carried over from the keystore. */}
               {saving.kind === "rejected" && (
-                <p className="detail bad">{saving.message}</p>
+                <Note tone="bad">{saving.message}</Note>
               )}
               {saving.kind === "connected" && (
                 <>
-                  <p className="detail good">Conectado. Ya está sincronizando.</p>
+                  <Note tone="good">Conectado. Ya está sincronizando.</Note>
                   {saving.secretInConfig === true && (
-                    <p className="detail">
+                    <Note>
                       En esta computadora el servicio no puede leer el llavero
                       del sistema cuando arranca, así que la contraseña quedó
                       guardada en su archivo de configuración, que sólo tu
                       usuario puede abrir. Es donde estuvo siempre; el llavero
                       era la mejora, y acá no se pudo.
-                    </p>
+                    </Note>
                   )}
                   {saving.convertedTo !== undefined &&
                     saving.convertedTo !== "" && (
-                      <p className="detail">
+                      <Note>
                         Guardé la dirección directa —{" "}
-                        <code>{saving.convertedTo}</code> — en lugar de la{" "}
-                        <code>mongodb+srv://</code> que pegaste. Es la misma
-                        base; así también funciona en Windows, donde las
-                        direcciones <code>srv</code> nunca conectan.
-                      </p>
+                        <Code className="break-all">{saving.convertedTo}</Code> —
+                        en lugar de la <Code>mongodb+srv://</Code> que pegaste.
+                        Es la misma base; así también funciona en Windows, donde
+                        las direcciones <Code>srv</Code> nunca conectan.
+                      </Note>
                     )}
                   {saving.usesSrv === true && (
-                    <p className="detail bad">
-                      Ojo: esa dirección empieza con <code>mongodb+srv://</code>.
+                    <Note tone="bad">
+                      Ojo: esa dirección empieza con <Code>mongodb+srv://</Code>.
                       Acá funciona, pero en Windows nunca va a conectar. Para
-                      usarla en las dos, convertila a la forma directa
-                      (<code>mongodb://servidor:puerto/?tls=true</code>).
-                    </p>
+                      usarla en las dos, convertila a la forma directa (
+                      <Code>mongodb://servidor:puerto/?tls=true</Code>).
+                    </Note>
                   )}
                 </>
               )}
               {saving.kind === "unsettled" && (
-                <p className="detail">
+                <Note>
                   {STILL_RESTARTING[saving.action]} — mirá <strong>Estado</strong>{" "}
                   acá abajo en unos segundos.
-                </p>
+                </Note>
               )}
               {saving.kind === "failed" && (
-                <p className="detail bad">
+                <Note tone="bad">
                   {NOT_CONNECTED[saving.action]}
-                  {saving.detail !== "" && (
-                    <span className="reason"> {saving.detail}</span>
-                  )}
-                </p>
+                  {saving.detail !== "" && <Reason>{saving.detail}</Reason>}
+                </Note>
               )}
               {saving.kind === "error" && (
-                <p className="detail bad">
+                <Note tone="bad">
                   {ACTION_FAILED[saving.action]}
-                  {saving.detail !== "" && (
-                    <span className="reason"> {saving.detail}</span>
-                  )}
-                </p>
+                  {saving.detail !== "" && <Reason>{saving.detail}</Reason>}
+                </Note>
               )}
-            </section>
+            </SettingsCard>
 
-            <section className="card">
-              <h3>
-                <Puzzle aria-hidden="true" />
-                Extensión del navegador
-              </h3>
-              <p className="detail">
+            <SettingsCard Icon={Puzzle} title="Extensión del navegador">
+              <Note>
                 Es la que detecta qué capítulo estás leyendo. Sin ella, la
                 biblioteca no se llena sola.
-              </p>
+              </Note>
               {settings.browsers.length === 0 ? (
-                <p className="detail">
-                  No encontré Chrome, Brave ni Edge en esta computadora.
-                </p>
+                <Note>No encontré Chrome, Brave ni Edge en esta computadora.</Note>
               ) : (
-                <div className="row">
+                <Actions>
                   {settings.browsers.map((browser) => (
-                    <button
-                      type="button"
+                    <Button
                       key={browser.id}
-                      className="action"
+                      variant="outline"
                       onClick={() => openStore(browser)}
                     >
                       Instalar en {browser.name}
-                    </button>
+                    </Button>
                   ))}
-                </div>
+                </Actions>
               )}
               {extensionNotice !== "" && (
-                <p className="detail bad">{extensionNotice}</p>
+                <Note tone="bad">{extensionNotice}</Note>
               )}
 
-              <button
-                type="button"
-                className="link"
-                onClick={() => setManualOpen(!manualOpen)}
-              >
-                {manualOpen ? "▾" : "▸"} Cargar una copia local en vez de la
-                publicada
-              </button>
-              {manualOpen && (
-                <ol className="steps">
-                  <li>
-                    Abrí la carpeta de la extensión:{" "}
-                    <button
-                      type="button"
-                      className="link"
-                      onClick={revealExtension}
-                    >
-                      {fileManagerLabel(platform)}
-                    </button>
-                    <code>{settings.extensionDir}</code>
-                  </li>
-                  <li>
-                    En el navegador, entrá a <code>chrome://extensions</code> (en
-                    Brave, <code>brave://extensions</code>).
-                  </li>
-                  <li>
-                    Activá <strong>Modo de desarrollador</strong> y apretá{" "}
-                    <strong>Cargar descomprimida</strong>, eligiendo esa carpeta.
-                  </li>
-                </ol>
-              )}
-            </section>
+              <Collapsible>
+                <CollapsibleTrigger className="group cursor-pointer gap-1 text-[0.86rem] text-(--accent)">
+                  <ChevronRight
+                    aria-hidden="true"
+                    className="size-4 transition-transform duration-(--ui-duration-fast) group-data-panel-open:rotate-90"
+                  />
+                  Cargar una copia local en vez de la publicada
+                </CollapsibleTrigger>
+                <CollapsiblePanel>
+                  <ol className="m-0 mt-2 grid list-decimal gap-2 pl-5 text-[0.88rem] leading-normal text-(--text-2)">
+                    <li>
+                      Abrí la carpeta de la extensión:{" "}
+                      <Button
+                        variant="link"
+                        className="h-auto px-0 text-[0.86rem]"
+                        onClick={revealExtension}
+                      >
+                        {fileManagerLabel(platform)}
+                      </Button>{" "}
+                      <Code className="mt-1.5 inline-block break-all">
+                        {settings.extensionDir}
+                      </Code>
+                    </li>
+                    <li>
+                      En el navegador, entrá a <Code>chrome://extensions</Code>{" "}
+                      (en Brave, <Code>brave://extensions</Code>).
+                    </li>
+                    <li>
+                      Activá <strong>Modo de desarrollador</strong> y apretá{" "}
+                      <strong>Cargar descomprimida</strong>, eligiendo esa
+                      carpeta.
+                    </li>
+                  </ol>
+                </CollapsiblePanel>
+              </Collapsible>
+            </SettingsCard>
 
-            <section className="card">
-              <h3>
-                <Globe aria-hidden="true" />
-                Con qué navegador abrir tus mangas
-              </h3>
-              <p className="detail">
+            <SettingsCard Icon={Globe} title="Con qué navegador abrir tus mangas">
+              <Note>
                 Conviene el mismo donde instalaste la extensión: si un capítulo
                 se abre en otro, esa lectura no queda registrada.
-              </p>
+              </Note>
               {!settings.chapterBrowserKnown ? (
-                <p className="detail reason">
-                  No pude leer tu preferencia guardada, así que no sé cuál
-                  elegiste. Volvé a elegir uno acá abajo.
+                <p className="m-0">
+                  <Reason>
+                    No pude leer tu preferencia guardada, así que no sé cuál
+                    elegiste. Volvé a elegir uno acá abajo.
+                  </Reason>
                 </p>
               ) : null}
-              <select
-                className="action"
+              <Select
                 value={settings.chapterBrowser}
-                onChange={(event) => chooseBrowser(event.target.value)}
+                items={browserLabels(settings)}
+                onValueChange={(chosen) =>
+                  chooseBrowser(typeof chosen === "string" ? chosen : "")
+                }
               >
-                <option value="">El navegador por defecto del sistema</option>
-                {settings.browsers.map((browser) => (
-                  <option key={browser.id} value={browser.id}>
-                    {browser.name}
-                  </option>
-                ))}
-                {/* The browser was uninstalled since it was chosen. Listed, or
-                    the box would quietly read "por defecto del sistema" while
-                    the stored preference still says otherwise. */}
-                {settings.chapterBrowser !== "" &&
-                !settings.browsers.some(
-                  (browser) => browser.id === settings.chapterBrowser,
-                ) ? (
-                  <option value={settings.chapterBrowser}>
-                    {settings.chapterBrowser} (ya no está instalado)
-                  </option>
-                ) : null}
-              </select>
-              {browserNotice !== "" && (
-                <p className="detail bad">{browserNotice}</p>
-              )}
-            </section>
+                <SelectTrigger
+                  aria-label="Navegador para abrir los capítulos"
+                  className="w-fit max-w-full justify-self-start"
+                />
+                <SelectContent>
+                  {Object.entries(browserLabels(settings)).map(([id, label]) => (
+                    <SelectItem key={id} value={id}>
+                      {label}
+                    </SelectItem>
+                  ))}
+                </SelectContent>
+              </Select>
+              {browserNotice !== "" && <Note tone="bad">{browserNotice}</Note>}
+            </SettingsCard>
 
             <BackupSection />
 
-            <section className="card">
-              <h3>
-                <Info aria-hidden="true" />
-                Estado
-              </h3>
-              <dl className="status">
-                <dt>Servicio</dt>
-                <dd>
+            <SettingsCard Icon={Info} title="Estado">
+              <Facts>
+                <Fact term="Servicio">
                   {!settings.hasPayload
                     ? "compilación de desarrollo: no incluye el servidor"
                     : !settings.asked
@@ -843,26 +782,93 @@ export function SettingsDialog({ onClose }: { onClose: () => void }) {
                       : settings.installed
                         ? `instalado · puerto ${settings.port}`
                         : "no instalado en esta computadora"}
-                </dd>
-                <dt>Datos</dt>
-                <dd>
-                  <code>{settings.dataDir}</code>
-                </dd>
-                <dt>Versión</dt>
-                <dd>{settings.version}</dd>
-              </dl>
+                </Fact>
+                <Fact term="Datos">
+                  <Code className="break-all">{settings.dataDir}</Code>
+                </Fact>
+                <Fact term="Versión">{settings.version}</Fact>
+              </Facts>
               {settings.problem !== "" && (
-                <p className="detail bad">
+                <Note tone="bad">
                   No pude consultar el estado del servicio.
-                  <span className="reason"> {settings.problem}</span>
-                </p>
+                  <Reason>{settings.problem}</Reason>
+                </Note>
               )}
-            </section>
+            </SettingsCard>
 
             <UpdatesSection />
           </>
         )}
-      </div>
-    </dialog>
+      </DialogContent>
+    </Dialog>
+  );
+}
+
+/**
+ * What the browser box offers, by id: the system's default, every browser
+ * found, and the stored choice when it was uninstalled since — listed, or the
+ * box would quietly read "por defecto del sistema" while the stored preference
+ * still says otherwise.
+ */
+function browserLabels(settings: main.Settings): Record<string, string> {
+  const labels: Record<string, string> = {
+    "": "El navegador por defecto del sistema",
+  };
+  for (const browser of settings.browsers) {
+    labels[browser.id] = browser.name;
+  }
+  if (settings.chapterBrowser !== "" && !(settings.chapterBrowser in labels)) {
+    labels[settings.chapterBrowser] =
+      `${settings.chapterBrowser} (ya no está instalado)`;
+  }
+  return labels;
+}
+
+/** A labelled text box. `secret` hides what is typed, with a button to show it. */
+function TextField({
+  label,
+  value,
+  onChange,
+  placeholder,
+  autoComplete,
+  secret = false,
+}: {
+  label: string;
+  value: string;
+  onChange: (value: string) => void;
+  placeholder?: string;
+  autoComplete?: string;
+  secret?: boolean;
+}) {
+  return (
+    <Field className="grid gap-1.5">
+      <FieldLabel className="text-[0.76rem] font-semibold text-(--text-3)">
+        {label}
+      </FieldLabel>
+      <Input
+        type={secret ? "password" : "text"}
+        revealable={secret}
+        revealLabel="Mostrar la contraseña"
+        value={value}
+        onChange={(event) => onChange(event.target.value)}
+        placeholder={placeholder}
+        spellCheck={false}
+        autoComplete={secret ? "off" : autoComplete}
+      />
+    </Field>
+  );
+}
+
+/** Facts about one thing, as name and value. */
+function Facts({ children }: { children: ReactNode }) {
+  return <DescriptionList className="text-[0.88rem]">{children}</DescriptionList>;
+}
+
+function Fact({ term, children }: { term: string; children: ReactNode }) {
+  return (
+    <DescriptionListItem>
+      <DescriptionListTerm className="text-(--text-3)">{term}</DescriptionListTerm>
+      <DescriptionListDetails>{children}</DescriptionListDetails>
+    </DescriptionListItem>
   );
 }

@@ -8,7 +8,13 @@ in place when a newer app is installed over an older one), the window, and the s
 screen (sync with a diagnosis of why it is down, the extension, which browser opens a
 chapter, exporting the library as a JSON backup or a CSV), and updating itself — download,
 checksum, "Reiniciar e instalar" (`internal/updates`). macOS Apple Silicon and Windows
-x64, from GitHub Releases.
+x64, from GitHub Releases. The window's screens are drawn with `@galarap/ui` in the window's
+own look (see `docs/LAYOUT.md`). **macOS 15 is the floor** (`LSMinimumSystemVersion`): the
+kit's colours are `light-dark()`, which WebKit has from Safari 17.5. On macOS 13 and 14
+that was a Safari update someone may never have installed; macOS 15 came out with Safari 18
+(Apple's Safari 18 notes list it), so no update is left to chance. A copy
+on macOS 13 or 14 that self-updates gets an app macOS will not open, and the release notes
+say so first.
 
 Sibling repos, consumed but never merged into this one:
 - `../manga-tracker-api` — the backend. Runs as a **system service**, not as a child of this
