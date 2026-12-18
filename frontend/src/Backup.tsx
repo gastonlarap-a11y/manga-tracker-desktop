@@ -1,8 +1,10 @@
+import { Button } from "@galarap/ui";
 import { Archive, FileBraces, FileSpreadsheet } from "lucide-react";
 import { useState } from "react";
 import { ExportLibrary } from "../wailsjs/go/main/App";
 import type { main } from "../wailsjs/go/models";
 import { type BackupFormat, backupLine, DIALOG_LABELS } from "./backupOutcome";
+import { Actions, Note, Reason, SettingsCard } from "./SettingsParts";
 
 type BackupState =
   | { kind: "idle" }
@@ -37,55 +39,49 @@ export function BackupSection() {
 
   const line = state.kind === "done" ? backupLine(state.outcome) : null;
   return (
-    <section className="card">
-      <h3>
-        <Archive aria-hidden="true" />
-        Tu biblioteca
-      </h3>
-      <p className="detail">
+    <SettingsCard Icon={Archive} title="Tu biblioteca">
+      <Note>
         Un respaldo guarda todo: cada serie con su estado, sus etiquetas y sus
         otros nombres, y cada capítulo leído con su fecha y su sitio. La planilla
         es una fila por serie, para abrirla en Excel o Google Sheets o llevarla
         a otro tracker que importe por título.
-      </p>
-      <div className="row">
-        <button
-          type="button"
-          className="action"
+      </Note>
+      <Actions>
+        <Button
+          variant="outline"
           disabled={working}
           onClick={() => void exportAs("json")}
         >
-          <FileBraces aria-hidden="true" />
+          <FileBraces aria-hidden="true" className="size-4" />
           {state.kind === "working" && state.format === "json"
             ? "Exportando…"
             : "Exportar respaldo (JSON)"}
-        </button>
-        <button
-          type="button"
-          className="action"
+        </Button>
+        <Button
+          variant="outline"
           disabled={working}
           onClick={() => void exportAs("csv")}
         >
-          <FileSpreadsheet aria-hidden="true" />
+          <FileSpreadsheet aria-hidden="true" className="size-4" />
           {state.kind === "working" && state.format === "csv"
             ? "Exportando…"
             : "Exportar planilla (CSV)"}
-        </button>
-      </div>
+        </Button>
+      </Actions>
       {line !== null && (
-        <p className={`detail ${line.tone}`} role="status">
+        <Note tone={line.tone} role="status">
           {line.text}
           {state.kind === "done" && state.outcome.detail !== "" && (
-            <span className="reason"> {state.outcome.detail}</span>
+            <Reason>{state.outcome.detail}</Reason>
           )}
-        </p>
+        </Note>
       )}
       {state.kind === "error" && (
-        <p className="detail bad" role="alert">
+        <Note tone="bad" role="alert">
           No se pudo exportar la biblioteca.
-          <span className="reason"> {state.detail}</span>
-        </p>
+          <Reason>{state.detail}</Reason>
+        </Note>
       )}
-    </section>
+    </SettingsCard>
   );
 }

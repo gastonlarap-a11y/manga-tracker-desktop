@@ -7,5 +7,3 @@
   code, or the user corrects the same thing twice.
 - New repeated procedure → propose a `.claude/skills/` entry; new language/area convention →
   a `paths:`-scoped rule in `.claude/rules/` — never more always-loaded lines.
-- AGENTS.md says this repo is a scaffold. That line is a claim about reality: remove it in
-  the same commit that makes it false, not later.
